@@ -32,6 +32,22 @@ neon/invisible drawing, readability maths), `effects.js` (Act 1),
 `render.js` (one frame, drawn in a single pass), `player.js`, `clock.js`,
 `link.js`, `wakelock.js`.
 
+## Permanent links (one room for every show)
+
+Pick a fixed 4-letter code once on the host page (**Open or create this
+code**, e.g. `VIBE`). Its links never change:
+
+| Link | For |
+|---|---|
+| `turnonthevibe.party/g/VIBE` | grid phones: open it, then **Add to Home Screen** once |
+| `turnonthevibe.party/j/VIBE` | audience (the finale QR uses it) |
+| `turnonthevibe.party/h/VIBE` | host |
+
+The host page reopens the last room it hosted, so you don't make a new room
+by accident. **Other room** switches rooms. Between runs press **■ Stop**: the
+phones go back to their slot numbers, ready for the next **Play**. The short
+links come from `_redirects` (Cloudflare Pages).
+
 ## The Muqabala show (`shows/muqabala.json`)
 
 A ready-made timeline for *Muqabala Muqabala* (Humse Hai Muqabala, 5:24). Its

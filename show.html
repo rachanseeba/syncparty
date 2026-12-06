@@ -24,12 +24,17 @@
 <div class="wrap">
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
     <div><h1><span class="acc">Grid Show</span> · Host</h1><div class="sub" id="roomLine">No room yet</div></div>
-    <div class="row"><span class="pill" id="clockPill">clock: –</span><a class="btn" id="authorLink" href="author.html">Authoring ↗</a><a class="btn" id="simLink" href="#">Simulator ↗</a></div>
+    <div class="row"><span class="pill" id="clockPill">clock: –</span><a class="btn" id="authorLink" href="author.html">Authoring ↗</a><a class="btn" id="simLink" href="#">Simulator ↗</a><a class="btn" href="show.html?new=1" title="Leave this room and start or open another">Other room</a></div>
   </div>
 
   <div class="panel" id="noRoom" style="display:none">
     <h2>Start</h2>
-    <div class="row"><button class="primary" id="createBtn">Create show room</button><span class="sub">or open <span class="mono">show.html?room=CODE</span></span></div>
+    <div class="row"><button class="primary" id="createBtn">Create show room</button><span class="sub">random code</span></div>
+    <div class="row" style="margin-top:10px">
+      <input id="fixedCode" maxlength="4" placeholder="VIBE" autocomplete="off" style="width:90px;text-transform:uppercase;letter-spacing:3px;font-size:16px">
+      <button id="fixedBtn">Open or create this code</button>
+      <span class="sub">a fixed 4-letter code gives you links that never change: bookmark them once and reuse them every show</span>
+    </div>
   </div>
 
   <div id="main" style="display:none">
@@ -127,6 +132,7 @@
         <div class="links" style="margin-top:8px">
           <div>Grid phones: <a id="gridUrl" target="_blank"></a></div>
           <div>Finale crowd: <a id="crowdUrl" target="_blank"></a></div>
+          <div>This host page: <a id="hostUrl" target="_blank"></a></div>
         </div>
         <div class="row" style="margin-top:8px"><div id="qrSmall" style="background:#fff;padding:6px;border-radius:6px"></div><span class="sub">Grid join QR (for setup)</span></div>
       </div>
@@ -178,19 +184,28 @@ let actx = null, audioBuf = null, audioSrc = null, audioName = '';
 let joins = [];
 
 const base = location.origin + location.pathname.replace(/[^/]*$/, '');
-const gridUrl = () => `${base}grid.html?room=${link.room.code}`;
-const crowdUrl = () => `${base}finale.html?room=${link.room.code}`;
+// Short links (/g/CODE etc., see _redirects) work on the deployed site only.
+const shortLinks = /(^|\.)turnonthevibe\.party$|\.pages\.dev$/.test(location.hostname);
+const gridUrl = () => (shortLinks ? `${location.origin}/g/${link.room.code}` : `${base}grid.html?room=${link.room.code}`);
+const crowdUrl = () => (shortLinks ? `${location.origin}/j/${link.room.code}` : `${base}finale.html?room=${link.room.code}`);
+const hostUrl = () => (shortLinks ? `${location.origin}/h/${link.room.code}` : `${base}show.html?room=${link.room.code}`);
+const LAST_ROOM = 'sp_host_room';
 
 // ── boot ────────────────────────────────────────────────────────────────
 async function boot() {
+  // Reopen the last room this browser hosted, so the phones' bookmarks keep working.
+  const last = localStorage.getItem(LAST_ROOM);
+  if (!roomCode && last && !params.has('new')) { location.replace('?room=' + last); return; }
   if (!roomCode) { $('noRoom').style.display = 'block'; return; }
-  try { await link.openRoom(roomCode); } catch (e) { $('roomLine').textContent = 'Room ' + roomCode + ' not found.'; $('noRoom').style.display = 'block'; return; }
+  try { await link.openRoom(roomCode); } catch (e) { $('roomLine').textContent = 'Room ' + roomCode + ' not found.'; $('noRoom').style.display = 'block'; if (last === roomCode) localStorage.removeItem(LAST_ROOM); return; }
+  localStorage.setItem(LAST_ROOM, link.room.code);
   $('main').style.display = 'block';
   $('roomLine').innerHTML = `Room <b class="mono" style="font-size:18px;letter-spacing:4px">${link.room.code}</b>`;
   $('simLink').href = `sim.html?room=${link.room.code}`;
   $('authorLink').href = `author.html?room=${link.room.code}`;
   $('gridUrl').textContent = $('gridUrl').href = gridUrl();
   $('crowdUrl').textContent = $('crowdUrl').href = crowdUrl();
+  $('hostUrl').textContent = $('hostUrl').href = hostUrl();
   new QRCode($('qrSmall'), { text: gridUrl(), width: 96, height: 96, correctLevel: QRCode.CorrectLevel.M });
   link.onState = syncControls;
   syncControls(link.state);
@@ -207,6 +222,15 @@ $('createBtn').onclick = async () => {
   $('createBtn').disabled = true;
   try { const code = await link.createRoom(); location.search = '?room=' + code; }
   catch (e) { alert(e.message); $('createBtn').disabled = false; }
+};
+$('fixedBtn').onclick = async () => {
+  const code = $('fixedCode').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{4}$/.test(code)) return alert('Use exactly 4 letters or digits, e.g. VIBE.');
+  $('fixedBtn').disabled = true;
+  try {
+    try { await link.openRoom(code); } catch (e) { await link.createRoom(code); }
+    location.search = '?room=' + code;
+  } catch (e) { alert(e.message); $('fixedBtn').disabled = false; }
 };
 
 // ── timeline ────────────────────────────────────────────────────────────
