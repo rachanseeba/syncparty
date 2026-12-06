@@ -207,6 +207,52 @@ function drawHat(ctx, pal, k, alpha) {
   ctx.globalAlpha = 1;
 }
 
+// Neon stick figure: glowing limbs, head ring and a neon hat. During the
+// reveal it powers on in pieces: head + hat, then arms, then body and legs.
+export const NEON_PALETTE = { body: '#00E5FF', glow: '#2F6BFF', core: '#E9FCFF', hat: '#FF2BD6', band: '#E9FCFF' };
+
+function polyline(ctx, pts) {
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.stroke();
+}
+
+function drawNeonBody(ctx, J, k, rv, N) {
+  const w = 0.026 * Math.min(1.5, Math.max(1, k));
+  const foot = (an, s) => [an, [an[0] + s * 0.06, an[1] - 0.004]];
+  const groups = [
+    [rv.gloves, [[J.shl, J.ell, J.wrl], [J.shr, J.elr, J.wrr], [J.shl, J.shr]]],
+    [rv.shoes, [[J.pelvis, J.neck], [J.hpl, J.knl, J.anl], [J.hpr, J.knr, J.anr], [J.hpl, J.hpr], foot(J.anl, -1), foot(J.anr, 1)]],
+  ];
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [lw, alpha, col] of [[w * 4, 0.12, N.glow], [w * 2.1, 0.3, N.body], [w, 1, N.body], [w * 0.4, 0.9, N.core]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lw;
+    for (const [a, paths] of groups) {
+      if (a <= 0) continue;
+      ctx.globalAlpha = alpha * Math.min(1, a * 1.5);
+      for (const p of paths) polyline(ctx, p);
+    }
+    if (rv.hat > 0) {
+      ctx.globalAlpha = alpha * Math.min(1, rv.hat * 1.5);
+      ctx.beginPath();
+      ctx.arc(J.head[0], J.head[1], SK.headR * 1.1, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  // hands: bright dots
+  if (rv.gloves > 0) {
+    ctx.globalAlpha = Math.min(1, rv.gloves * 1.5);
+    ctx.fillStyle = N.core;
+    for (const wr of [J.wrl, J.wrr]) ellipse(ctx, wr[0], wr[1], w * 1.25, w * 1.25, 0);
+  }
+  ctx.restore();
+}
+
 function popScale(a) {
   // 0..1 reveal amount -> scale with a small overshoot "pop"
   if (a >= 1) return 1;
@@ -215,12 +261,13 @@ function popScale(a) {
 
 /**
  * Draw one figure.
- * opts: { box, S, k, mirror, style:'invisible'|'stick', palette, hat:{x,y,r,spin,world},
+ * opts: { box, S, k, mirror, style:'neon'|'invisible' ('stick' = neon), palette, hat:{x,y,r,spin,world},
  *         reveal:{hat,gloves,shoes,collar} (0..1), hatFloat }
  */
 export function drawFigure(ctx, pose, opts) {
-  const { box, S, k = 1, style = 'invisible' } = opts;
-  const pal = opts.palette || DEFAULT_PALETTE;
+  const { box, S, k = 1, style = 'neon' } = opts;
+  const neon = style === 'neon' || style === 'stick';
+  const pal = neon ? NEON_PALETTE : opts.palette || DEFAULT_PALETTE;
   const rv = opts.reveal || { hat: 1, gloves: 1, shoes: 1, collar: 1 };
   const p = opts.mirror ? mirrorPose(pose) : pose;
   const J = solve(p);
@@ -231,25 +278,10 @@ export function drawFigure(ctx, pose, opts) {
   ctx.translate(cx, ground);
   ctx.scale(S, -S); // y-up figure space
 
-  if (style === 'stick') {
-    ctx.strokeStyle = pal.body;
-    ctx.fillStyle = pal.body;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 0.032;
-    const line = (...pts) => { ctx.beginPath(); ctx.moveTo(...pts[0]); pts.slice(1).forEach((q) => ctx.lineTo(...q)); ctx.stroke(); };
-    line(J.pelvis, J.neck);
-    line(J.shl, J.shr);
-    line(J.shl, J.ell, J.wrl);
-    line(J.shr, J.elr, J.wrr);
-    line(J.hpl, J.hpr);
-    line(J.hpl, J.knl, J.anl);
-    line(J.hpr, J.knr, J.anr);
-    ellipse(ctx, J.head[0], J.head[1], SK.headR, SK.headR, 0);
-  }
+  if (neon) drawNeonBody(ctx, J, k, rv, pal);
 
   // shoes: ovals at the ankles, toe pointing outward, following the shin
-  if (rv.shoes > 0) {
+  if (!neon && rv.shoes > 0) {
     const sc = popScale(rv.shoes);
     ctx.fillStyle = pal.shoes;
     ctx.globalAlpha = Math.min(1, rv.shoes * 1.5);
@@ -263,7 +295,7 @@ export function drawFigure(ctx, pose, opts) {
   }
 
   // collar: a small solid V at the neck, turning with the torso
-  if (rv.collar > 0) {
+  if (!neon && rv.collar > 0) {
     ctx.save();
     ctx.globalAlpha = rv.collar;
     ctx.translate(J.neck[0], J.neck[1]);
@@ -282,7 +314,7 @@ export function drawFigure(ctx, pose, opts) {
   }
 
   // gloves: filled blobs at the wrists with a thumb
-  if (rv.gloves > 0) {
+  if (!neon && rv.gloves > 0) {
     const sc = popScale(rv.gloves);
     ctx.fillStyle = pal.gloves;
     ctx.globalAlpha = Math.min(1, rv.gloves * 1.5);
@@ -320,6 +352,15 @@ export function drawFigure(ctx, pose, opts) {
     ctx.rotate(-ang * D2R);
     const sx = Math.max(0.08, Math.abs(Math.cos((h.spin || 0) * D2R)));
     ctx.scale(sx, 1);
+    if (neon) {
+      // soft neon halo behind the hat
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.scale(1.25, 1.6);
+      ctx.translate(0, -PART.hatCrown * k * 0.12);
+      drawHat(ctx, { hat: pal.hat, band: pal.hat }, k, 0.22 * Math.min(1, rv.hat));
+      ctx.restore();
+    }
     drawHat(ctx, pal, k, Math.min(1, rv.hat));
     ctx.restore();
   }

@@ -79,7 +79,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
         <div class="row" style="justify-content:space-between">
           <h2>Live preview (simulated grid)</h2>
           <div class="row"><label>rows <input type="number" id="gRows" min="1" max="20"></label><label>cols <input type="number" id="gCols" min="1" max="20"></label>
-          <button id="pStyle">invisible</button><button id="pFlip">flip</button><button id="pMirror">mirror</button><button id="pFlash">flash on cuts</button></div>
+          <button id="pStyle">neon</button><button id="pFlip">flip</button><button id="pMirror">mirror</button><button id="pFlash">flash on cuts</button></div>
         </div>
         <canvas id="preview"></canvas>
       </div>
@@ -104,7 +104,7 @@ let actx = null, buf = null, peaks = null, src = null, playing = false, ctxStart
 let view0 = 0; // ms at left edge
 let sel = null; // {kind:'seg'|'mark'|'kf', ...}
 let drag = null;
-const prev = { style: 'invisible', flip: false, mirror: false, flash: false };
+const prev = { style: 'neon', flip: false, mirror: false, flash: false };
 
 // ── model ───────────────────────────────────────────────────────────────
 function load(t) {
@@ -220,7 +220,7 @@ $('addSeg').onclick = () => {
   if (type === 'pattern') seg = { id, type, start_ms: t0, end_ms: mk(16), effects: [] };
   if (type === 'figure') seg = { id, type, start_ms: t0, end_ms: mk(16), keyframes: [{ t: t0, pose: 'idle_a', scale: { mode: 'grid', variation: 'unison' } }] };
   if (type === 'reveal') seg = { id, type: 'transition', kind: 'reveal', start_ms: t0, end_ms: mk(4), hat_ms: mk(1), gloves_ms: mk(2), shoes_ms: mk(3), pose: 'idle_a' };
-  if (type === 'finale') seg = { id, type, start_ms: t0, end_ms: null, bpm: tl.bpm, diya_after_beats: 16 };
+  if (type === 'finale') seg = { id, type, start_ms: t0, end_ms: null, bpm: tl.bpm, celebrate_after_beats: 16 };
   tl.segments.push(seg); sel = { kind: 'seg', seg }; changed();
 };
 $('autoFx').onclick = () => {
@@ -252,7 +252,7 @@ $('sendBtn').onclick = async () => {
 const setGrid = () => { tl.grid = normGrid({ ...tl.grid, rows: $('gRows').value, cols: $('gCols').value }); changed(); };
 $('gRows').onchange = setGrid; $('gCols').onchange = setGrid;
 for (const k of ['flip', 'mirror', 'flash']) $('p' + k[0].toUpperCase() + k.slice(1)).onclick = (e) => { prev[k] = !prev[k]; e.target.classList.toggle('on', prev[k]); };
-$('pStyle').onclick = (e) => { prev.style = prev.style === 'invisible' ? 'stick' : 'invisible'; e.target.textContent = prev.style; };
+$('pStyle').onclick = (e) => { prev.style = prev.style === 'invisible' ? 'neon' : 'invisible'; e.target.textContent = prev.style; };
 
 // ── inspector ───────────────────────────────────────────────────────────
 const opt = (v, l, cur) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`;
@@ -272,11 +272,11 @@ function inspector() {
     if (s.type === 'pattern') h += `<div class="sub">${(s.effects || []).length} effects. Use “Auto-fill effects” to place washes, chases, sweeps, ripples, sparkles and strobes on the marks.</div>`;
     if (s.type === 'transition') h += `<label>hat in ms <input type="number" id="iHat" value="${s.hat_ms ?? ''}"></label><label>gloves pop ms <input type="number" id="iGlv" value="${s.gloves_ms ?? ''}"></label><label>shoes pop ms <input type="number" id="iShoe" value="${s.shoes_ms ?? ''}"></label><button id="iSnap">Snap to next 3 marks after start</button>`;
     if (s.type === 'figure') h += `<div class="sub">${(s.keyframes || []).length} keyframes. Click the pose lane on a mark to add one.</div>`;
-    if (s.type === 'finale') h += `<label>bpm <input type="number" id="iFb" value="${s.bpm ?? tl.bpm}"></label><label>diya after beats <input type="number" id="iDiya" value="${s.diya_after_beats ?? ''}"></label>`;
+    if (s.type === 'finale') h += `<label>bpm <input type="number" id="iFb" value="${s.bpm ?? tl.bpm}"></label><label>celebrate after beats <input type="number" id="iDiya" value="${s.celebrate_after_beats ?? s.diya_after_beats ?? ''}"></label>`;
     h += '<button id="iDel" class="danger">Delete segment</button>';
     el.innerHTML = h;
     const num = (id, key, allowNull) => { const x = $(id); if (x) x.onchange = () => { s[key] = x.value === '' && allowNull ? null : Math.round(parseFloat(x.value)); changed(); }; };
-    num('iStart', 'start_ms'); num('iEnd', 'end_ms', true); num('iHat', 'hat_ms', true); num('iGlv', 'gloves_ms', true); num('iShoe', 'shoes_ms', true); num('iFb', 'bpm'); num('iDiya', 'diya_after_beats', true);
+    num('iStart', 'start_ms'); num('iEnd', 'end_ms', true); num('iHat', 'hat_ms', true); num('iGlv', 'gloves_ms', true); num('iShoe', 'shoes_ms', true); num('iFb', 'bpm'); num('iDiya', 'celebrate_after_beats', true);
     if ($('iSnap')) $('iSnap').onclick = () => { const i = nextMarkIndex(tl.marks, s.start_ms + 1); [s.hat_ms, s.gloves_ms, s.shoes_ms] = [tl.marks[i], tl.marks[i + 1], tl.marks[i + 2]]; changed(); };
   } else if (sel.kind === 'kf') {
     const k = sel.kf, sc = k.scale || null;

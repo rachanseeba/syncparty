@@ -3,7 +3,7 @@
 // per-frame lookups are cheap and identical on every phone.
 import { figureBoxes, normGrid, rippleDistance, SECTION_PRESETS } from './layout.js';
 import { EASINGS, getPose, lerpPose, hatActionOffset, fitScale, partScaleFor, readability, maxTossFor, MOVES } from './figure.js';
-import { DIWALI, DIWALI_LIST } from './effects.js';
+import { ELECTRIC, ELECTRIC_LIST } from './effects.js';
 
 export const SEGMENT_TYPES = ['pattern', 'transition', 'figure', 'finale'];
 export const DEFAULT_SCALE = { mode: 'grid', variation: 'unison' };
@@ -29,6 +29,7 @@ export function compile(tl) {
     .map((s) => ({ ...s }))
     .sort((a, b) => a.start_ms - b.start_ms);
   for (const s of segments) {
+    if (s.type === 'finale' && s.celebrate_after_beats == null && s.diya_after_beats != null) s.celebrate_after_beats = s.diya_after_beats; // older timelines
     if (s.type === 'figure') {
       let cur = { ...DEFAULT_SCALE };
       s.kfs = (s.keyframes || [])
@@ -204,38 +205,41 @@ export function shatterRebuild(marks, i0, opts = {}) {
 export function autoPatternEffects(marks, hits, start, end, beat) {
   const ms = marks.filter((m) => m >= start && m < end);
   const fx = [];
-  const P = DIWALI_LIST;
+  const P = ELECTRIC_LIST;
+  const E = ELECTRIC;
   let seed = 11;
   ms.forEach((m, n) => {
     const phrase = Math.floor(n / 8) % 6, inBar = n % 8;
     const col = P[n % P.length];
     switch (phrase) {
       case 0:
-        fx.push({ t: m, dur: beat * 0.95, type: 'wash', color: inBar % 2 ? DIWALI.saffron : DIWALI.gold, level: 0.8 });
+        fx.push({ t: m, dur: beat * 0.7, type: 'wash', color: inBar % 2 ? E.blue : E.cyan, level: 0.85 });
         break;
       case 1:
-        if (inBar % 4 === 0) fx.push({ t: m, dur: beat * 4, type: 'chase', axis: 'row', colors: [DIWALI.gold, DIWALI.saffron], passes: 2 });
-        if (inBar % 4 === 0) fx.push({ t: m, dur: beat * 0.8, type: 'wash', color: DIWALI.red, level: 0.5 });
+        if (inBar % 4 === 0) fx.push({ t: m, dur: beat * 4, type: 'chase', axis: 'row', colors: [E.cyan, E.magenta], passes: 2 });
+        if (inBar % 4 === 0) fx.push({ t: m, dur: beat * 0.5, type: 'wash', color: E.violet, level: 0.6 });
         break;
       case 2:
-        if (inBar % 2 === 0) fx.push({ t: m, dur: beat * 2, type: 'sweep', axis: 'col', dir: inBar % 4 ? -1 : 1, color: inBar % 4 ? DIWALI.magenta : DIWALI.gold, width: 2.5 });
+        if (inBar % 2 === 0) fx.push({ t: m, dur: beat * 2, type: 'sweep', axis: 'col', dir: inBar % 4 ? -1 : 1, color: inBar % 4 ? E.magenta : E.cyan, width: 1.6 });
+        if (inBar % 4 === 2) fx.push({ t: m, dur: beat * 0.5, type: 'bolt', colors: [E.cyan], seed: seed++ });
         break;
       case 3:
-        fx.push({ t: m, dur: beat * 1.6, type: 'ripple', color: col, colors: [col, P[(n + 1) % P.length]], rings: 2, thickness: 1.4 });
+        fx.push({ t: m, dur: beat * 1.4, type: 'ripple', color: col, colors: [col, P[(n + 1) % P.length]], rings: 2, thickness: 0.9 });
         break;
       case 4:
-        if (inBar === 0) fx.push({ t: m, dur: beat * 8, type: 'sparkle', colors: [DIWALI.gold, DIWALI.saffron, DIWALI.magenta], seed: seed++ });
-        if (inBar % 4 === 0) fx.push({ t: m, dur: beat * 1.2, type: 'wash', color: DIWALI.magenta, level: 0.55 });
+        if (inBar === 0) fx.push({ t: m, dur: beat * 8, type: 'sparkle', colors: [E.cyan, E.white, E.magenta], seed: seed++ });
+        if (inBar % 2 === 0) fx.push({ t: m, dur: beat * 0.6, type: 'bolt', colors: [inBar % 4 ? E.magenta : E.cyan], count: 2, seed: seed++ });
         break;
       case 5:
-        if (inBar < 6) fx.push({ t: m, dur: beat, type: 'chase', axis: 'col', colors: [DIWALI.saffron, DIWALI.gold], passes: 1, bounce: true, dir: inBar % 2 ? -1 : 1 });
-        else fx.push({ t: m, dur: beat, type: 'strobe', colors: [DIWALI.warm, DIWALI.gold], count: 4, level: 0.8 });
+        if (inBar < 6) fx.push({ t: m, dur: beat, type: 'chase', axis: 'col', colors: [E.blue, E.cyan], passes: 1, bounce: true, dir: inBar % 2 ? -1 : 1 });
+        else fx.push({ t: m, dur: beat, type: 'strobe', colors: [E.white, E.cyan], count: 4, level: 0.85 });
         break;
     }
   });
   for (const h of hits.filter((x) => x >= start && x < end)) {
-    fx.push({ t: h, dur: beat * 0.6, type: 'strobe', colors: [DIWALI.warm], count: 3, level: 0.8 });
-    fx.push({ t: h, dur: beat * 1.5, type: 'sparkle', colors: [DIWALI.gold, DIWALI.warm], seed: seed++, rate: 18 });
+    fx.push({ t: h, dur: beat * 0.5, type: 'strobe', colors: [E.white], count: 3, level: 0.85 });
+    fx.push({ t: h, dur: beat * 0.8, type: 'bolt', colors: [E.cyan, E.magenta], count: 2, seed: seed++ });
+    fx.push({ t: h, dur: beat * 1.5, type: 'sparkle', colors: [E.cyan, E.white], seed: seed++, rate: 18 });
   }
   return fx.sort((a, b) => a.t - b.t);
 }
@@ -280,7 +284,7 @@ export function sampleShow({ bpm = 100, grid, firstBeat = 500, act1Beats = 48, a
 
   return {
     version: 1,
-    title: 'Sample show (Mukkala Mukkabla stand-in)',
+    title: 'Sample show',
     bpm,
     grid: normGrid(grid),
     marks,
@@ -291,7 +295,7 @@ export function sampleShow({ bpm = 100, grid, firstBeat = 500, act1Beats = 48, a
       { id: 'act1', type: 'pattern', start_ms: 0, end_ms: a1End, effects: autoPatternEffects(marks, hits, firstBeat, a1End, beat) },
       { id: 'reveal', type: 'transition', kind: 'reveal', start_ms: a1End, end_ms: revEnd, hat_ms: marks[act1Beats + 1], gloves_ms: marks[act1Beats + 2], shoes_ms: marks[act1Beats + 3], pose: 'idle_a' },
       { id: 'act2', type: 'figure', start_ms: revEnd, end_ms: a2End, keyframes: kfs },
-      { id: 'finale', type: 'finale', start_ms: a2End, end_ms: null, bpm, diya_after_beats: 16 },
+      { id: 'finale', type: 'finale', start_ms: a2End, end_ms: null, bpm, celebrate_after_beats: 16 },
     ],
   };
 }

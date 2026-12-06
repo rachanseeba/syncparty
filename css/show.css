@@ -1,4 +1,4 @@
-/* Shared styles for the Diwali show pages (grid / show host / author / sim / finale) */
+/* Shared styles for the grid show pages (grid / show host / author / sim / finale) */
 :root{--bg:#07060a;--panel:#14111b;--line:rgba(255,255,255,.09);--text:#f4ecdf;--dim:#9a907f;--gold:#FFC300;--saffron:#FF8F00;--red:#C1121F;--magenta:#E0218A;--ok:#06D6A0;--warn:#FFB627;--bad:#FF4D4D}
 .page{position:static;overflow:auto;height:auto;min-height:100%;background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;user-select:text;-webkit-user-select:text}
 html.page-html{position:static;overflow:auto;height:auto}

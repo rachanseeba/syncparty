@@ -1,7 +1,7 @@
 {
   "name": "SyncParty Grid",
   "short_name": "Grid",
-  "description": "Diwali show grid phone",
+  "description": "Grid show phone",
   "display": "fullscreen",
   "orientation": "portrait",
   "background_color": "#000000",

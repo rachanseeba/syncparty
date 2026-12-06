@@ -10,13 +10,13 @@ export function frameInputs(state, sharedNow) {
     finale = {
       beatT: now - state.finaleAt,
       beat: 60000 / (state.finaleBpm || 100),
-      diyaT: state.diyaAt != null && now >= state.diyaAt ? now - state.diyaAt : null,
+      celebrateT: state.celebrateAt != null && now >= state.celebrateAt ? now - state.celebrateAt : null,
     };
   }
   const t = state.startAt != null ? now - state.startAt : -Infinity;
   return {
     t, finale, test,
-    opts: { style: state.style, intensity: state.intensity, flashOnCut: state.flashOnCut },
+    opts: { style: state.style, intensity: state.intensity, flashOnCut: state.flashOnCut, finaleText: state.finaleText },
   };
 }
 
@@ -24,7 +24,7 @@ export function frameInputs(state, sharedNow) {
 // layout, reveal stage), so the simulator can check that cuts land together.
 export function frameKey(c, inp) {
   if (inp.test) return 'test:' + inp.test.kind;
-  if (inp.finale) return inp.finale.diyaT != null ? 'finale:diya' : 'finale';
+  if (inp.finale) return inp.finale.celebrateT != null ? 'finale:celebrate' : 'finale';
   if (!c || !(inp.t >= 0)) return 'idle';
   const seg = segmentAt(c, inp.t);
   if (!seg) return 'none';
