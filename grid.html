@@ -7,6 +7,15 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/show.css">
 <meta name="theme-color" content="#000">
+<!-- Added to the home screen it runs full screen with no browser bars (iPhone
+     Safari has no fullscreen API for pages). No start_url in the manifest, so
+     the icon opens the exact link it was added from, room code included. -->
+<link rel="manifest" href="grid.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grid">
+<link rel="apple-touch-icon" href="img/grid-icon-180.png">
 <style>
 body{background:#000;color:var(--text)}
 #stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#000}
@@ -24,6 +33,10 @@ body{background:#000;color:var(--text)}
 .check li{padding:12px 0;border-bottom:1px solid var(--line);font-size:16px;display:flex;gap:12px;align-items:center}
 .check li span:first-child{font-size:22px;width:28px;text-align:center}
 .big{font-size:min(30vw,160px);font-weight:900;color:var(--gold);line-height:1}
+.roombox{display:flex;gap:8px;margin-top:16px}
+.roombox input{width:140px;font-size:22px;text-align:center;text-transform:uppercase;letter-spacing:4px;padding:8px;border-radius:8px;border:1px solid var(--line);background:#111;color:var(--text)}
+.fsnote{width:min(90vw,360px);text-align:left;font-size:14px;line-height:1.45;background:#1a1206;border:1px solid #5a3d0a;border-radius:10px;padding:12px 14px;margin:4px 0 14px;color:var(--text)}
+.fsnote b{color:var(--gold)}
 #status{position:fixed;bottom:4px;left:6px;font-size:9px;color:#333;z-index:6;font-family:ui-monospace,monospace;pointer-events:none}
 </style>
 </head>
@@ -32,7 +45,9 @@ body{background:#000;color:var(--text)}
 <div id="num"><div class="up">▲ AUDIENCE ▲</div><div class="n" id="numN">–</div><div class="rc" id="numRC"></div></div>
 <div id="status"></div>
 
-<div class="screen show" id="sConnect"><div class="big" style="font-size:48px">🪔</div><p class="sub" id="connectMsg" style="margin-top:12px">Connecting…</p></div>
+<div class="screen show" id="sConnect"><div class="big" style="font-size:48px">🪔</div><p class="sub" id="connectMsg" style="margin-top:12px">Connecting…</p>
+  <form class="roombox" id="roomForm" style="display:none"><input id="roomIn" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters"><button class="primary" type="submit">Join</button></form>
+</div>
 
 <div class="screen" id="sPick">
   <h1>Pick your <span class="acc">slot</span></h1>
@@ -43,6 +58,7 @@ body{background:#000;color:var(--text)}
 <div class="screen" id="sCheck">
   <div class="big" id="checkNum">–</div>
   <p class="sub" id="checkRC"></p>
+  <div class="fsnote" id="fsNote" style="display:none"></div>
   <ul class="check">
     <li><span>☀️</span><span>Brightness all the way up</span></li>
     <li><span>🌙</span><span>Do Not Disturb on</span></li>
@@ -50,7 +66,7 @@ body{background:#000;color:var(--text)}
     <li><span id="wakeIcon">⏳</span><span id="wakeText">Screen stays awake: tap Ready to check</span></li>
   </ul>
   <button class="primary" id="readyBtn" style="font-size:16px;padding:12px 28px">Ready — placed on the mat</button>
-  <p class="sub" style="margin-top:14px"><a href="#" id="changeSlot" style="color:var(--dim)">Change slot</a></p>
+  <p class="sub" style="margin-top:14px"><a href="#" id="changeSlot" style="color:var(--dim)">Change slot</a> · <a href="#" id="changeRoom" style="color:var(--dim)">Change room</a></p>
 </div>
 
 <script type="module">
@@ -69,6 +85,20 @@ const sim = params.get('sim') === '1';
 const skew = parseFloat(params.get('skew') || '0');
 const relay = params.get('relay') === '1'; // simulator: parent page relays realtime state
 const slotKey = 'sp_slot_' + roomCode;
+const standalone = navigator.standalone === true || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+const iOS = /iPhone|iPod|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function askRoom(msg) {
+  $('connectMsg').textContent = msg;
+  $('roomForm').style.display = 'flex';
+  show('sConnect');
+}
+$('roomForm').onsubmit = (e) => {
+  e.preventDefault();
+  const code = $('roomIn').value.trim().toUpperCase();
+  if (code) location.search = '?room=' + encodeURIComponent(code);
+};
+$('changeRoom').onclick = (e) => { e.preventDefault(); askRoom('Enter the room code from the host page.'); };
 
 const link = new ShowLink(sim ? { deviceId: 'sim' + (params.get('slot') || '0') + Math.random().toString(36).slice(2, 6) } : {});
 const clock = new ClockSync(link.sb, { skewMs: skew });
@@ -99,12 +129,11 @@ async function loadTimeline() {
 }
 
 async function boot() {
-  if (!roomCode) { $('connectMsg').textContent = 'No room code in the link.'; return; }
+  if (!roomCode) return askRoom('Enter the room code from the host page.');
   try {
     await link.openRoom(roomCode);
   } catch (e) {
-    $('connectMsg').textContent = 'Room ' + roomCode + ' not found.';
-    return;
+    return askRoom('Room ' + roomCode + ' not found. Enter the code from the host page.');
   }
   clock.start();
   link.onTimeline = () => loadTimeline().catch(console.error);
@@ -139,6 +168,7 @@ async function claim(n) {
   $('checkNum').textContent = n; $('checkRC').textContent = rc(g, n);
   $('numN').textContent = n; $('numRC').textContent = rc(g, n);
   if (sim) return start();
+  fsHint();
   show('sCheck');
 }
 
@@ -148,6 +178,15 @@ $('readyBtn').onclick = async () => {
   start();
 };
 $('changeSlot').onclick = (e) => { e.preventDefault(); pickSlot(); };
+
+// In a browser tab the bars take part of the screen and squash this phone's
+// slot, differently on each phone, so ask for the home-screen app on iPhone.
+function fsHint() {
+  const el = $('fsNote');
+  if (standalone || !iOS) { el.style.display = 'none'; return; }
+  el.innerHTML = '<b>Full screen on iPhone:</b> tap <b>Share</b> (the square with the arrow; on newer iOS it's under <b>•••</b>) → <b>Add to Home Screen</b> → <b>Add</b>. Then close Safari and open <b>Grid</b> from the home screen. It opens this room with no browser bars.';
+  el.style.display = 'block';
+}
 
 function start() {
   show(null);
