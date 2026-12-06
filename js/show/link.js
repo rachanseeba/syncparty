@@ -14,8 +14,8 @@ export const DEFAULT_STATE = {
   startAt: null, // shared-clock ms when show time 0 happens (null = stopped)
   flipV: false,
   mirrorH: false,
-  style: 'neon', // 'neon' stick figure | 'invisible' (hat, gloves, shoes)
-  look: 2, // rooms saved before the neon look switch to it once
+  style: 'suit', // 'suit' (the film's invisible man) | 'neon' stick figure | 'invisible' (hat, gloves, shoes)
+  look: 3, // rooms saved before the suit look switch to it once
   intensity: 0.8,
   nudge: 0, // ms; positive delays the visuals (speaker latency)
   flashOnCut: false,
@@ -85,7 +85,7 @@ export class ShowLink {
     if (!s || (s.rev ?? 0) <= this.state.rev) return false;
     const prevTl = this.state.timelineRev;
     this.state = { ...DEFAULT_STATE, ...s };
-    if (!s.look) Object.assign(this.state, { style: 'neon', look: DEFAULT_STATE.look });
+    if (!s.look || s.look < DEFAULT_STATE.look) Object.assign(this.state, { style: 'suit', look: DEFAULT_STATE.look });
     this.onState?.(this.state);
     if (this.state.timelineRev !== prevTl) this.onTimeline?.();
     return true;

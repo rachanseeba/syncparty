@@ -253,6 +253,124 @@ function drawNeonBody(ctx, J, k, rv, N) {
   ctx.restore();
 }
 
+// Suit figure, after the film's invisible man: a glowing outline of a baggy
+// suit (jacket, sleeves, trousers, loafers), a red scarf and the hat, with no
+// head or hands. Parts are drawn back to front, each as a neon outline with a
+// dim fill, so nearer parts cleanly cover the outline of the ones behind.
+export const SUIT_PALETTE = {
+  line: '#BFF8FF', glow: '#00B8FF', fill: '#0A2229', scarf: '#FF2B6E',
+  hat: '#E9FCFF', band: '#FF2BD6',
+};
+
+function suitStroke(ctx, path, lw, col, alpha, op) {
+  ctx.globalCompositeOperation = op;
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = col;
+  ctx.lineWidth = lw;
+  path();
+  ctx.stroke();
+}
+
+// one part: `path` builds the shape; tube parts are stroked at 2*hw,
+// polygon parts (hw = 0) are filled.
+function suitPart(ctx, path, hw, o, a, C) {
+  if (a <= 0) return;
+  const m = Math.min(1, a * 1.5);
+  suitStroke(ctx, path, 2 * hw + o * 7, C.glow, 0.13 * m, 'lighter');
+  suitStroke(ctx, path, 2 * hw + o * 3.4, C.glow, 0.3 * m, 'lighter');
+  suitStroke(ctx, path, 2 * hw + o * 2, C.line, m, 'source-over');
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = m;
+  if (hw > 0) {
+    ctx.strokeStyle = C.fill;
+    ctx.lineWidth = 2 * hw;
+    path();
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = C.fill;
+    path();
+    ctx.fill();
+  }
+}
+
+function drawSuitBody(ctx, J, k, rv, C) {
+  const kk = Math.min(1.5, Math.max(1, k));
+  const o = 0.0085 * kk, sz = Math.min(1.25, kk);
+  const up = [J.neck[0] - J.pelvis[0], J.neck[1] - J.pelvis[1]];
+  const ul = Math.hypot(up[0], up[1]) || 1;
+  up[0] /= ul; up[1] /= ul;
+  const rt = [up[1], -up[0]];
+  const at = (b, u, r) => [b[0] + up[0] * u + rt[0] * r, b[1] + up[1] * u + rt[1] * r];
+  const line = (pts) => () => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  };
+  const poly = (pts) => () => { line(pts)(); ctx.closePath(); };
+  // a limb whose half-width changes along it (baggy, flared)
+  const taper = (pts, hws) => {
+    const L = [], R = [];
+    pts.forEach((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1;
+      const nx = -dy / d, ny = dx / d, w = hws[i] * sz;
+      L.push([p[0] + nx * w, p[1] + ny * w]);
+      R.push([p[0] - nx * w, p[1] - ny * w]);
+    });
+    return poly([...L, ...R.reverse()]);
+  };
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // trousers: baggy legs, then the seat
+  suitPart(ctx, poly([at(J.pelvis, 0.03, -0.1), at(J.pelvis, 0.03, 0.1), at(J.pelvis, -0.05, 0.1), at(J.pelvis, -0.05, -0.1)]), 0, o, rv.shoes, C);
+  for (const side of ['l', 'r']) {
+    const kn = J['kn' + side], an = J['an' + side];
+    const hem = [an[0], an[1] - 0.012];
+    suitPart(ctx, taper([J['hp' + side], kn, hem], [0.05, 0.056, 0.068]), 0, o, rv.shoes, C);
+  }
+  // loafers: toe points outward, sole in front of the trouser hems
+  for (const [s, an] of [[-1, J.anl], [1, J.anr]]) {
+    const y = an[1] - 0.018;
+    suitPart(ctx, line([[an[0] - s * 0.012, y], [an[0] + s * 0.058, y - 0.002]]), 0.017 * sz, o, rv.shoes, C);
+  }
+  // jacket: padded shoulders, slight waist, hem below the hips
+  const shW = SK.shX + 0.05, top = SK.torso - SK.shDrop;
+  const jacket = [
+    at(J.pelvis, top, -shW), at(J.pelvis, 0.08, -SK.shX - 0.015), at(J.pelvis, -0.13, -(SK.hipX + 0.08)),
+    at(J.pelvis, -0.13, SK.hipX + 0.08), at(J.pelvis, 0.08, SK.shX + 0.015), at(J.pelvis, top, shW),
+    at(J.pelvis, top + 0.012, 0.028), at(J.pelvis, top + 0.012, -0.028),
+  ];
+  suitPart(ctx, poly(jacket), 0, o, rv.gloves, C);
+  if (rv.gloves > 0) {
+    const m = Math.min(1, rv.gloves * 1.5);
+    const sternum = at(J.pelvis, 0.07, 0);
+    // lapels
+    suitStroke(ctx, line([at(J.pelvis, top + 0.01, -0.03), sternum, at(J.pelvis, top + 0.01, 0.03)]), o * 1.6, C.line, 0.9 * m, 'source-over');
+    // red scarf over the chest, one tail hanging a little lower
+    const scarf = [at(J.pelvis, top + 0.012, -0.036), at(J.pelvis, top + 0.012, 0.036), at(J.pelvis, top - 0.05, 0.034), at(J.pelvis, -0.02, 0.024), at(J.pelvis, 0.06, 0.002), at(J.pelvis, 0.0, -0.026), at(J.pelvis, top - 0.05, -0.032)];
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.35 * m;
+    ctx.strokeStyle = C.scarf;
+    ctx.lineWidth = o * 5;
+    poly(scarf)();
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = m;
+    ctx.fillStyle = C.scarf;
+    poly(scarf)();
+    ctx.fill();
+  }
+  // sleeves in front of the jacket; open cuffs, no hands
+  for (const side of ['l', 'r']) {
+    const s = side === 'l' ? -1 : 1;
+    const sh = at(J.pelvis, top - 0.016, s * (SK.shX + 0.022));
+    suitPart(ctx, taper([sh, J['el' + side], J['wr' + side]], [0.034, 0.034, 0.038]), 0, o, rv.gloves, C);
+  }
+  ctx.restore();
+}
+
 function popScale(a) {
   // 0..1 reveal amount -> scale with a small overshoot "pop"
   if (a >= 1) return 1;
@@ -261,13 +379,14 @@ function popScale(a) {
 
 /**
  * Draw one figure.
- * opts: { box, S, k, mirror, style:'neon'|'invisible' ('stick' = neon), palette, hat:{x,y,r,spin,world},
+ * opts: { box, S, k, mirror, style:'suit'|'neon'|'invisible' ('stick' = neon), palette, hat:{x,y,r,spin,world},
  *         reveal:{hat,gloves,shoes,collar} (0..1), hatFloat }
  */
 export function drawFigure(ctx, pose, opts) {
   const { box, S, k = 1, style = 'neon' } = opts;
-  const neon = style === 'neon' || style === 'stick';
-  const pal = neon ? NEON_PALETTE : opts.palette || DEFAULT_PALETTE;
+  const suit = style === 'suit';
+  const neon = suit || style === 'neon' || style === 'stick';
+  const pal = suit ? SUIT_PALETTE : neon ? NEON_PALETTE : opts.palette || DEFAULT_PALETTE;
   const rv = opts.reveal || { hat: 1, gloves: 1, shoes: 1, collar: 1 };
   const p = opts.mirror ? mirrorPose(pose) : pose;
   const J = solve(p);
@@ -278,7 +397,8 @@ export function drawFigure(ctx, pose, opts) {
   ctx.translate(cx, ground);
   ctx.scale(S, -S); // y-up figure space
 
-  if (neon) drawNeonBody(ctx, J, k, rv, pal);
+  if (suit) drawSuitBody(ctx, J, k, rv, pal);
+  else if (neon) drawNeonBody(ctx, J, k, rv, pal);
 
   // shoes: ovals at the ankles, toe pointing outward, following the shin
   if (!neon && rv.shoes > 0) {
@@ -344,8 +464,9 @@ export function drawFigure(ctx, pose, opts) {
       ang = ha + (opts.mirror ? -h.r : h.r);
     }
     if (opts.hatFloat) pos[1] += opts.hatFloat;
+    const hk = suit ? Math.min(k, 1.2) : k;
     // keep a tossed hat inside the box
-    const topLimit = (ground - box.y) / S - (h.world ? PART.hatW * 0.65 : PART.hatCrown) * k;
+    const topLimit = (ground - box.y) / S - (h.world ? PART.hatW * 0.65 : PART.hatCrown) * hk;
     if (pos[1] > topLimit) pos[1] = topLimit;
     ctx.save();
     ctx.translate(pos[0], pos[1]);
@@ -358,10 +479,11 @@ export function drawFigure(ctx, pose, opts) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.scale(1.25, 1.6);
       ctx.translate(0, -PART.hatCrown * k * 0.12);
-      drawHat(ctx, { hat: pal.hat, band: pal.hat }, k, 0.22 * Math.min(1, rv.hat));
+      const halo = pal.glow || pal.hat;
+      drawHat(ctx, { hat: halo, band: halo }, hk, (suit ? 0.35 : 0.22) * Math.min(1, rv.hat));
       ctx.restore();
     }
-    drawHat(ctx, pal, k, Math.min(1, rv.hat));
+    drawHat(ctx, pal, hk, Math.min(1, rv.hat));
     ctx.restore();
   }
 

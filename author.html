@@ -4,22 +4,22 @@
 <meta charset="UTF-8">
 <script type="importmap" data-stamp>
 {"imports": {
-  "./js/supabase.js": "./js/supabase.js?v=20261206221226",
-  "./js/show/clock.js": "./js/show/clock.js?v=20261206221226",
-  "./js/show/effects.js": "./js/show/effects.js?v=20261206221226",
-  "./js/show/figure.js": "./js/show/figure.js?v=20261206221226",
-  "./js/show/layout.js": "./js/show/layout.js?v=20261206221226",
-  "./js/show/link.js": "./js/show/link.js?v=20261206221226",
-  "./js/show/player.js": "./js/show/player.js?v=20261206221226",
-  "./js/show/render.js": "./js/show/render.js?v=20261206221226",
-  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206221226",
-  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206221226"
+  "./js/supabase.js": "./js/supabase.js?v=20261206230647",
+  "./js/show/clock.js": "./js/show/clock.js?v=20261206230647",
+  "./js/show/effects.js": "./js/show/effects.js?v=20261206230647",
+  "./js/show/figure.js": "./js/show/figure.js?v=20261206230647",
+  "./js/show/layout.js": "./js/show/layout.js?v=20261206230647",
+  "./js/show/link.js": "./js/show/link.js?v=20261206230647",
+  "./js/show/player.js": "./js/show/player.js?v=20261206230647",
+  "./js/show/render.js": "./js/show/render.js?v=20261206230647",
+  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206230647",
+  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206230647"
 }}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Show Authoring</title>
-<link rel="stylesheet" href="css/styles.css?v=20261206221226">
-<link rel="stylesheet" href="css/show.css?v=20261206221226">
+<link rel="stylesheet" href="css/styles.css?v=20261206230647">
+<link rel="stylesheet" href="css/show.css?v=20261206230647">
 <style>
 .wrap{max-width:1500px}
 #lanes{width:100%;height:250px;display:block;background:#0b0a0f;border-radius:8px;cursor:crosshair}
@@ -93,7 +93,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
         <div class="row" style="justify-content:space-between">
           <h2>Live preview (simulated grid)</h2>
           <div class="row"><label>rows <input type="number" id="gRows" min="1" max="20"></label><label>cols <input type="number" id="gCols" min="1" max="20"></label>
-          <button id="pStyle">neon</button><button id="pFlip">flip</button><button id="pMirror">mirror</button><button id="pFlash">flash on cuts</button></div>
+          <button id="pStyle">suit</button><button id="pFlip">flip</button><button id="pMirror">mirror</button><button id="pFlash">flash on cuts</button></div>
         </div>
         <canvas id="preview"></canvas>
       </div>
@@ -118,7 +118,7 @@ let actx = null, buf = null, peaks = null, src = null, playing = false, ctxStart
 let view0 = 0; // ms at left edge
 let sel = null; // {kind:'seg'|'mark'|'kf', ...}
 let drag = null;
-const prev = { style: 'neon', flip: false, mirror: false, flash: false };
+const prev = { style: 'suit', flip: false, mirror: false, flash: false };
 
 // ── model ───────────────────────────────────────────────────────────────
 function load(t) {
@@ -266,7 +266,7 @@ $('sendBtn').onclick = async () => {
 const setGrid = () => { tl.grid = normGrid({ ...tl.grid, rows: $('gRows').value, cols: $('gCols').value }); changed(); };
 $('gRows').onchange = setGrid; $('gCols').onchange = setGrid;
 for (const k of ['flip', 'mirror', 'flash']) $('p' + k[0].toUpperCase() + k.slice(1)).onclick = (e) => { prev[k] = !prev[k]; e.target.classList.toggle('on', prev[k]); };
-$('pStyle').onclick = (e) => { prev.style = prev.style === 'invisible' ? 'neon' : 'invisible'; e.target.textContent = prev.style; };
+$('pStyle').onclick = (e) => { const k = ['suit', 'neon', 'invisible']; prev.style = k[(k.indexOf(prev.style) + 1) % k.length]; e.target.textContent = prev.style; };
 
 // ── inspector ───────────────────────────────────────────────────────────
 const opt = (v, l, cur) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`;

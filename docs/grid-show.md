@@ -12,9 +12,10 @@ pulses, then fireworks and the finale text, default "HAPPY / NEW YEAR /
 segment, and the host can trigger it by hand under **Audience finale**.
 
 Look: electric palette (cyan, blue, violet, magenta, white-hot flashes,
-lightning bolts). The figure is a glowing **neon stick figure** with a hat;
-**Style** on the host switches to the "invisible man" (hat, gloves and shoes
-only).
+lightning bolts). The figure is a **neon suit** after the film's invisible
+man: a glowing outline of a baggy jacket, flared trousers and loafers, a red
+scarf and a white hat, with no head or hands. **Style** on the host cycles
+neon suit → neon stick figure → hat, gloves and shoes only.
 
 ## Pages
 

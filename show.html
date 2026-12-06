@@ -4,22 +4,22 @@
 <meta charset="UTF-8">
 <script type="importmap" data-stamp>
 {"imports": {
-  "./js/supabase.js": "./js/supabase.js?v=20261206221226",
-  "./js/show/clock.js": "./js/show/clock.js?v=20261206221226",
-  "./js/show/effects.js": "./js/show/effects.js?v=20261206221226",
-  "./js/show/figure.js": "./js/show/figure.js?v=20261206221226",
-  "./js/show/layout.js": "./js/show/layout.js?v=20261206221226",
-  "./js/show/link.js": "./js/show/link.js?v=20261206221226",
-  "./js/show/player.js": "./js/show/player.js?v=20261206221226",
-  "./js/show/render.js": "./js/show/render.js?v=20261206221226",
-  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206221226",
-  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206221226"
+  "./js/supabase.js": "./js/supabase.js?v=20261206230647",
+  "./js/show/clock.js": "./js/show/clock.js?v=20261206230647",
+  "./js/show/effects.js": "./js/show/effects.js?v=20261206230647",
+  "./js/show/figure.js": "./js/show/figure.js?v=20261206230647",
+  "./js/show/layout.js": "./js/show/layout.js?v=20261206230647",
+  "./js/show/link.js": "./js/show/link.js?v=20261206230647",
+  "./js/show/player.js": "./js/show/player.js?v=20261206230647",
+  "./js/show/render.js": "./js/show/render.js?v=20261206230647",
+  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206230647",
+  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206230647"
 }}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grid Show Host</title>
-<link rel="stylesheet" href="css/styles.css?v=20261206221226">
-<link rel="stylesheet" href="css/show.css?v=20261206221226">
+<link rel="stylesheet" href="css/styles.css?v=20261206230647">
+<link rel="stylesheet" href="css/show.css?v=20261206230647">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 #preview{width:100%;background:#000;border-radius:8px;display:block}
@@ -197,6 +197,8 @@ const link = new ShowLink();
 const clock = new ClockSync(link.sb);
 const LEAD = 3000; // ms between pressing play and show time 0
 
+const STYLE_NAMES = { suit: 'neon suit', neon: 'neon stick', invisible: 'hat, gloves, shoes' };
+const nextStyle = (st) => { const k = Object.keys(STYLE_NAMES); return k[(k.indexOf(st) + 1) % k.length]; };
 let tl = null, compiled = null;
 let actx = null, audioBuf = null, audioSrc = null, audioName = '';
 let joins = [];
@@ -377,7 +379,7 @@ $('stopBtn').onclick = () => { stopAudio(); link.setState({ startAt: null, final
 function syncControls(s) {
   $('flipBtn').classList.toggle('on', s.flipV);
   $('mirrorBtn').classList.toggle('on', s.mirrorH);
-  $('styleBtn').textContent = 'Style: ' + (s.style === 'invisible' ? 'invisible man' : 'neon stick');
+  $('styleBtn').textContent = 'Style: ' + (STYLE_NAMES[s.style] || STYLE_NAMES.neon);
   if (document.activeElement !== $('finaleText')) $('finaleText').value = s.finaleText || '';
   $('flashBtn').classList.toggle('on', s.flashOnCut);
   $('identifyBtn').classList.toggle('on', s.identify);
@@ -394,7 +396,7 @@ $('flipBtn').onclick = toggle('flipV');
 $('mirrorBtn').onclick = toggle('mirrorH');
 $('flashBtn').onclick = toggle('flashOnCut');
 $('identifyBtn').onclick = toggle('identify');
-$('styleBtn').onclick = () => link.setState({ style: link.state.style === 'invisible' ? 'neon' : 'invisible' });
+$('styleBtn').onclick = () => link.setState({ style: nextStyle(link.state.style) });
 $('intensity').oninput = (e) => link.setState({ intensity: parseFloat(e.target.value) });
 document.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
   const n = parseInt(b.dataset.n);
