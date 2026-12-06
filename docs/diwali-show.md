@@ -133,8 +133,14 @@ smaller mats, keep sections to brief "build" steps, or skip them.
   only works reliably from iOS 18.4. Where it fails, the checklist tells the
   person to set Auto-Lock to Never. The Battery API doesn't exist on iOS, so
   the dashboard shows no battery level for iPhones. Fullscreen is not available
-  for iPhone web pages, so Safari's toolbars stay. Put grid phones in portrait
-  with orientation lock on.
+  for iPhone web pages, so Safari's toolbars stay. In a Safari tab the bars
+  also squash the phone's slot, differently per phone (the address bar can be
+  at the top or the bottom). Fix: open `grid?room=CODE`, then **Share → Add
+  to Home Screen**, and run **Grid** from the home screen. It opens that room
+  full screen (the checklist explains this on iPhone). Reuse the same room
+  for rehearsals so the icon keeps working; **Change room** switches it.
+  Only the iOS status bar (time, battery) stays visible at the top. Put grid
+  phones in portrait with orientation lock on.
 - **Android Chrome:** Wake Lock (Chrome 84+) and the Battery API are both
   supported.
 - **Free plan:** realtime is capped at 200 concurrent connections. Grid phones
