@@ -17,6 +17,7 @@
   <div class="row" style="justify-content:space-between;margin-bottom:10px">
     <div><h1><span class="acc">Grid simulator</span></h1><div class="sub" id="info"></div></div>
     <div class="row">
+      <label>phone width <input type="range" id="sizeR" min="30" max="400"> <span id="sizeV" class="mono"></span></label>
       <button id="resetBtn">Reset measurements</button>
       <span class="pill" id="spreadNow">spread: –</span>
       <span class="pill" id="spreadMax">max: –</span>
@@ -41,7 +42,7 @@ const p = new URLSearchParams(location.search);
 const room = (p.get('room') || '').toUpperCase();
 const missing = new Set((p.get('missing') || '').split(',').filter(Boolean).map(Number));
 const skewMode = p.get('skew') || 'random';
-const cellW = parseInt(p.get('w') || '54');
+let cellW = parseInt(p.get('w') || '60');
 
 const link = new ShowLink();
 await link.openRoom(room);
@@ -67,6 +68,18 @@ for (let s = lo; s <= hi; s++) {
   mat.appendChild(f);
   frames.push(f);
 }
+// Drag until a simulated phone is as wide as a real one on this monitor; real
+// phones can then be held in the gaps left by ?missing=.
+function sizeAll() {
+  const n = Math.min(g.cols, hi - lo + 1);
+  mat.style.gridTemplateColumns = `repeat(${n}, ${cellW}px)`;
+  for (const el of mat.children) { el.style.width = cellW + 'px'; el.style.height = Math.round(cellW * g.aspect) + 'px'; if (el.tagName === 'IFRAME') { el.width = cellW; el.height = Math.round(cellW * g.aspect); } }
+  $('sizeV').textContent = cellW + 'px';
+}
+$('sizeR').value = cellW;
+$('sizeR').oninput = (e) => { cellW = parseInt(e.target.value); sizeAll(); };
+sizeAll();
+
 // One realtime subscription for the whole simulated grid, relayed into each
 // iframe: 48 websockets would exhaust the browser's per-proxy socket pool and
 // starve the clock-sync requests (real phones each subscribe themselves).
