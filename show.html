@@ -4,22 +4,22 @@
 <meta charset="UTF-8">
 <script type="importmap" data-stamp>
 {"imports": {
-  "./js/supabase.js": "./js/supabase.js?v=20261206220422",
-  "./js/show/clock.js": "./js/show/clock.js?v=20261206220422",
-  "./js/show/effects.js": "./js/show/effects.js?v=20261206220422",
-  "./js/show/figure.js": "./js/show/figure.js?v=20261206220422",
-  "./js/show/layout.js": "./js/show/layout.js?v=20261206220422",
-  "./js/show/link.js": "./js/show/link.js?v=20261206220422",
-  "./js/show/player.js": "./js/show/player.js?v=20261206220422",
-  "./js/show/render.js": "./js/show/render.js?v=20261206220422",
-  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206220422",
-  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206220422"
+  "./js/supabase.js": "./js/supabase.js?v=20261206221226",
+  "./js/show/clock.js": "./js/show/clock.js?v=20261206221226",
+  "./js/show/effects.js": "./js/show/effects.js?v=20261206221226",
+  "./js/show/figure.js": "./js/show/figure.js?v=20261206221226",
+  "./js/show/layout.js": "./js/show/layout.js?v=20261206221226",
+  "./js/show/link.js": "./js/show/link.js?v=20261206221226",
+  "./js/show/player.js": "./js/show/player.js?v=20261206221226",
+  "./js/show/render.js": "./js/show/render.js?v=20261206221226",
+  "./js/show/timeline.js": "./js/show/timeline.js?v=20261206221226",
+  "./js/show/wakelock.js": "./js/show/wakelock.js?v=20261206221226"
 }}
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Grid Show Host</title>
-<link rel="stylesheet" href="css/styles.css?v=20261206220422">
-<link rel="stylesheet" href="css/show.css?v=20261206220422">
+<link rel="stylesheet" href="css/styles.css?v=20261206221226">
+<link rel="stylesheet" href="css/show.css?v=20261206221226">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 #preview{width:100%;background:#000;border-radius:8px;display:block}
@@ -61,7 +61,7 @@
           <div class="sub" id="segLine"></div>
         </div>
         <div class="row" style="margin-top:8px">
-          <button class="primary" id="playBtn">▶ Play from start</button>
+          <button class="primary" id="playBtn">▶ Play / Replay</button>
           <label>from <input type="number" id="fromSec" value="0" step="1" min="0"> s</label>
           <button id="playFromBtn">▶ Play from</button>
           <button class="danger" id="stopBtn">■ Stop</button>
@@ -75,11 +75,11 @@
       </div>
 
       <div class="panel">
-        <h2>Timeline &amp; audio</h2>
+        <h2>Show &amp; song</h2>
         <div class="row">
           <button id="loadLocalBtn">Load from Authoring (this browser)</button>
           <label class="btn">Load JSON <input type="file" id="tlFile" accept=".json,application/json" hidden></label>
-          <button id="muqBtn">Load Muqabala show</button>
+          <button id="muqBtn">Muqabala show</button>
           <button id="sampleBtn">Generate sample show</button>
           <label>bpm <input type="number" id="sampleBpm" value="100" min="60" max="200"></label>
         </div>
@@ -87,6 +87,7 @@
           <label class="btn">Load audio file <input type="file" id="audioFile" accept="audio/*" hidden></label>
           <button id="clickBtn">Use click track from marks</button>
         </div>
+        <div class="sub" style="margin-top:6px">The song you load is remembered for each show in this browser: switch shows and its song comes back, ready to play.</div>
         <div class="kv" style="margin-top:10px" id="tlInfo"></div>
         <div id="tlWarn"></div>
       </div>
@@ -131,7 +132,15 @@
       </div>
 
       <div class="panel">
-        <h2>Act 3 finale</h2>
+        <h2>Links</h2>
+        <div class="links" style="margin-top:8px">
+          <div>Grid phones: <a id="gridUrl" target="_blank"></a></div>
+          <div>Finale crowd: <a id="crowdUrl" target="_blank"></a></div>
+          <div>This host page: <a id="hostUrl" target="_blank"></a></div>
+        </div>
+        <div class="row" style="margin-top:8px"><div id="qrSmall" style="background:#fff;padding:6px;border-radius:6px"></div><span class="sub">Grid join QR (for setup)</span></div>
+        <details style="margin-top:12px">
+          <summary class="sub" style="cursor:pointer">Audience finale (optional): QR for the crowd, pulse, fireworks + text</summary>
         <div class="row">
           <label>Finale bpm <input type="number" id="finaleBpm" value="100" min="60" max="200"></label>
           <button class="primary" id="finaleBtn">Trigger finale + QR</button>
@@ -143,12 +152,7 @@
           <label style="flex:1">Finale text <input id="finaleText" placeholder="HAPPY / NEW YEAR / 2027" style="width:100%;max-width:340px"></label>
           <span class="sub">lines split by “/” · shown with the fireworks</span>
         </div>
-        <div class="links" style="margin-top:8px">
-          <div>Grid phones: <a id="gridUrl" target="_blank"></a></div>
-          <div>Finale crowd: <a id="crowdUrl" target="_blank"></a></div>
-          <div>This host page: <a id="hostUrl" target="_blank"></a></div>
-        </div>
-        <div class="row" style="margin-top:8px"><div id="qrSmall" style="background:#fff;padding:6px;border-radius:6px"></div><span class="sub">Grid join QR (for setup)</span></div>
+        </details>
       </div>
 
       <div class="panel">
@@ -253,12 +257,13 @@ async function setTimeline(t, upload = true) {
   compiled = compile(tl);
   const g = compiled.grid;
   const dur = Math.max(...compiled.segments.map((s) => s.end_ms ?? s.start_ms)) / 1000;
-  $('tlInfo').innerHTML = `<span>Title</span><span>${tl.title || '–'}</span><span>Grid</span><span>${g.rows} × ${g.cols} (${g.rows * g.cols} phones)</span><span>BPM / marks</span><span>${tl.bpm} / ${(tl.marks || []).length}</span><span>Segments</span><span>${compiled.segments.map((s) => s.type + (s.kind ? ':' + s.kind : '')).join(' → ')}</span><span>Length</span><span>${dur.toFixed(1)} s + finale</span>`;
+  $('tlInfo').innerHTML = `<span>Title</span><span>${tl.title || '–'}</span><span>Grid</span><span>${g.rows} × ${g.cols} (${g.rows * g.cols} phones)</span><span>BPM / marks</span><span>${tl.bpm} / ${(tl.marks || []).length}</span><span>Segments</span><span>${compiled.segments.map((s) => s.type + (s.kind ? ':' + s.kind : '')).join(' → ')}</span><span>Length</span><span>${dur.toFixed(1)} s${compiled.finale ? " + finale" : ""}</span>`;
   const w = readabilityWarnings(compiled);
   $('tlWarn').innerHTML = w.map((x) => `<div class="warnbox">⚠ ${x.msg}</div>`).join('');
   if (compiled.finale?.bpm) $('finaleBpm').value = compiled.finale.bpm;
   if (upload) await link.saveTimeline(tl);
   updateReadInfo();
+  restoreSong();
 }
 
 $('loadLocalBtn').onclick = () => {
@@ -283,10 +288,39 @@ function ensureCtx() {
 $('audioFile').onchange = async (e) => {
   const f = e.target.files[0];
   if (!f) return;
-  audioBuf = await ensureCtx().decodeAudioData(await f.arrayBuffer());
+  const bytes = await f.arrayBuffer();
+  audioBuf = await ensureCtx().decodeAudioData(bytes.slice(0));
   audioName = f.name;
   audioLine();
+  songStore.put(songKey(), { name: f.name, bytes }).catch(() => {});
 };
+
+// Songs remembered per show (keyed by timeline title) in IndexedDB, so
+// replaying or switching shows doesn't need the file picked again.
+const songKey = () => 'song:' + (tl?.title || 'untitled');
+const songStore = {
+  db: null,
+  open() {
+    if (this.db) return Promise.resolve(this.db);
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('sp_songs', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('songs');
+      r.onsuccess = () => res((this.db = r.result));
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('songs').objectStore('songs').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async put(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('songs', 'readwrite'); tx.objectStore('songs').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); },
+};
+async function restoreSong() {
+  try {
+    const v = await songStore.get(songKey());
+    if (!v) { if (audioName && !audioName.startsWith('click')) { audioBuf = null; audioName = ''; $('audioLine').textContent = 'No song loaded for this show: Load audio file.'; } return; }
+    audioBuf = await ensureCtx().decodeAudioData(v.bytes.slice(0));
+    audioName = v.name + ' (remembered)';
+    audioLine();
+  } catch (e) { console.warn('song restore failed', e); }
+}
 // Synthesized click track at the timeline's marks (louder on hits) for tests.
 $('clickBtn').onclick = () => {
   if (!tl) return alert('Load a timeline first.');
@@ -455,6 +489,7 @@ function renderMetric(m) {
 }
 
 // ── preview + readouts ──────────────────────────────────────────────────
+const showEndMs = () => Math.max(0, ...(compiled?.segments || []).map((x) => x.end_ms ?? x.start_ms));
 const pv = $('preview'), pctx = pv.getContext('2d', { alpha: false });
 let lastPv = 0;
 function tick(ts) {
@@ -465,7 +500,8 @@ function tick(ts) {
   if (s.startAt != null && inp.t > -Infinity) {
     $('showTime').textContent = (inp.t < 0 ? '−' : '') + (Math.abs(inp.t) / 1000).toFixed(1) + ' s';
     const seg = compiled && inp.t >= 0 ? segmentAt(compiled, inp.t) : null;
-    $('segLine').textContent = inp.finale ? 'FINALE' + (inp.finale.celebrateT != null ? ' · celebrate' : '') : seg ? seg.type + (seg.kind ? ':' + seg.kind : '') : '';
+    const ended = compiled && inp.t >= 0 && !seg && !inp.finale && inp.t > showEndMs();
+    $('segLine').textContent = inp.finale ? 'FINALE' + (inp.finale.celebrateT != null ? ' · celebrate' : '') : ended ? 'show over · ▶ Play / Replay, or pick another show' : seg ? seg.type + (seg.kind ? ':' + seg.kind : '') : '';
   } else { $('showTime').textContent = inp.finale ? 'finale' : 'stopped'; $('segLine').textContent = ''; }
   if (ts - lastPv < 33) return; // ~30fps preview
   lastPv = ts;

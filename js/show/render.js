@@ -61,9 +61,34 @@ function celebrateFromSeg(seg, t, c) {
   return t >= at ? t - at : null;
 }
 
+// Blink windows on a figure segment (drum rolls): seg.blinks = [{t, dur,
+// period, colors}]. Each period has an "on" half (figure) and an "off" half
+// (figure hidden, colour flash over the whole grid).
+function blinkAt(seg, t) {
+  for (const b of seg.blinks || []) {
+    if (t < b.t || t >= b.t + b.dur) continue;
+    const n = (t - b.t) / (b.period || 128);
+    if (n % 1 < 0.5) return null;
+    const cols = b.colors || [ELECTRIC.cyan, ELECTRIC.magenta];
+    return { color: cols[Math.floor(n) % cols.length], level: b.level ?? 0.5 };
+  }
+  return null;
+}
+
 function drawFigureSegment(ctx, c, seg, t, opts, vis) {
   const { kf, scale } = scaleAt(seg, t);
   if (opts.flashOnCut && kf && kf._cut && t - kf.t < FLASH_MS) return; // black flash on a cut
+  const blink = blinkAt(seg, t);
+  if (blink) {
+    const { w, h } = canvasSize(c.grid);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = blink.level;
+    ctx.fillStyle = blink.color;
+    ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+    return;
+  }
   const L = figureLayout(c, scale);
   const mirrorVar = scale.variation === 'mirror';
   for (const box of L.boxes) {
