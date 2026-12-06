@@ -6,9 +6,10 @@ reads as one display floating in the glass. Pure black (`#000`) reads as transpa
 
 Show flow: **Act 1** beat-synced electric light patterns → **reveal** (black
 hold, then the figure powers on piece by piece) → **Act 2** dance that cuts
-between scales → **Act 3** finale: QR on screen, the room joins and pulses,
-then fireworks and the finale text (default "HAPPY / NEW YEAR / <year>", set
-on the host page).
+between scales. An audience **finale** (QR on screen, the room joins and
+pulses, then fireworks and the finale text, default "HAPPY / NEW YEAR /
+<year>") is optional: a timeline only has one if it ends with a finale
+segment, and the host can trigger it by hand under **Audience finale**.
 
 Look: electric palette (cyan, blue, violet, magenta, white-hot flashes,
 lightning bolts). The figure is a glowing **neon stick figure** with a hat;
@@ -52,7 +53,7 @@ links come from `_redirects` (Cloudflare Pages).
 
 A ready-made timeline for *Muqabala Muqabala* (Humse Hai Muqabala, 5:24). Its
 beats and hits were detected from the track itself. The audio is not in the
-repo: load your own copy on the host page each time.
+repo: load your own copy once on the host page (it is remembered per show).
 
 | Time | Section | What the grid does |
 |---|---|---|
@@ -63,19 +64,19 @@ repo: load your own copy on the host page each time.
 | 4:16.5 | slower dance section (117.5 bpm) | black hold |
 | 4:20.6 / 4:21.5 / 4:22.1 | first hits | the figure powers on: head + hat, then arms, then body and legs |
 | 4:22.6–4:45 | accent run | pops on every hit, hat tip, rubber legs, hat toss (4:31.3, caught 4:32.9), float slide, freeze, hat spin (4:39.4), kicks |
-| 4:45–5:02 | loud final section | Shatter & Rebuild: full grid → every phone → ripple → mirror → build back |
-| 5:02–5:10 | ending | jumps, hat toss on 5:06.5 caught on 5:07.5, pops, freeze on the last hit, bow |
-| 5:12.5 | first stop-hit | finale: grid pulses, host shows the QR |
-| 5:16.5 | last stop-hit | fireworks and the finale text |
+| 4:44–4:45 | first drum roll | 16th-note cyan/magenta blinking over the whole grid |
+| 4:45–4:49 | loud final section | full-grid pops on the beat |
+| 4:49–5:06 | double time | moves go twice as fast: every phone in unison → ripple of rubber legs → mirrored kicks → build back → jumps. Each drum roll (4:48, 4:52, 4:56, 5:00, 5:04) blinks the grid |
+| 5:06–5:19.5 | ending | hat toss on 5:06.5 caught on 5:07.5, pops, freezes, arms up on the stop-hits, bow on the last one. Then the show is over: no finale |
 
-To use it: on the host page, **Load Muqabala show**, then **Load audio file**
-(the same track). Use **Play from** `250` to rehearse just the dance. On the
+When it ends the host shows "show over". **▶ Play / Replay** runs it again,
+or pick another show under **Show & song**.
+
+To use it: on the host page, **Muqabala show**, then **Load audio file** (the
+same track). The host browser remembers the song for that show, so next time
+(or after switching shows) it is already loaded. Use **Play from** `250` to
+rehearse just the dance. On the
 authoring page, **Muqabala show** loads it for fine-tuning.
-
-The fireworks come 4 s after the finale starts, before most of the crowd has
-scanned. Phones that join later still flash along. If you'd rather keep the
-room pulsing until everyone has joined, delete `celebrate_after_beats` from the
-finale segment and press **Celebrate in 2 beats** by hand.
 
 Chrome decodes the AAC with the same timing as the analysis. Safari may start
 up to about 50 ms late; correct it with **Nudge**.
