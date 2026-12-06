@@ -163,6 +163,13 @@ smaller mats, keep sections to brief "build" steps, or skip them.
   for rehearsals so the icon keeps working; **Change room** switches it.
   Only the iOS status bar (time, battery) stays visible at the top. Put grid
   phones in portrait with orientation lock on.
+- **Caching:** turnonthevibe.party tells browsers to keep JS and CSS for 4
+  hours, but always re-fetches HTML. A deploy could therefore load a new page
+  with old modules, and the page went blank. Every show page now has an
+  import map that versions each module (`?v=<stamp>`). After changing
+  anything in `js/` or `css/`, run `python3 tools/stamp-assets.py` before
+  committing. Alternatively, set Browser Cache TTL to "Respect existing
+  headers" in the Cloudflare dashboard.
 - **Android Chrome:** Wake Lock (Chrome 84+) and the Battery API are both
   supported.
 - **Free plan:** realtime is capped at 200 concurrent connections. Grid phones
