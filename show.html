@@ -60,6 +60,7 @@
         <div class="row">
           <button id="loadLocalBtn">Load from Authoring (this browser)</button>
           <label class="btn">Load JSON <input type="file" id="tlFile" accept=".json,application/json" hidden></label>
+          <button id="muqBtn">Load Muqabala show</button>
           <button id="sampleBtn">Generate sample show</button>
           <label>bpm <input type="number" id="sampleBpm" value="100" min="60" max="200"></label>
         </div>
@@ -224,6 +225,12 @@ $('loadLocalBtn').onclick = () => {
   setTimeline(JSON.parse(raw));
 };
 $('tlFile').onchange = async (e) => { const f = e.target.files[0]; if (f) setTimeline(JSON.parse(await f.text())); };
+// Pre-built timeline for Muqabala Muqabala (beats and hits taken from the
+// track); then load the same song with "Load audio file".
+$('muqBtn').onclick = async () => {
+  try { setTimeline({ ...(await (await fetch('shows/muqabala.json')).json()), grid: link.state.grid }); }
+  catch (e) { alert('Could not load the Muqabala show: ' + e.message); }
+};
 $('sampleBtn').onclick = () => setTimeline(sampleShow({ bpm: parseInt($('sampleBpm').value) || 100, grid: link.state.grid }));
 
 // ── audio ───────────────────────────────────────────────────────────────
