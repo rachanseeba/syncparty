@@ -146,7 +146,7 @@ export function solve(p) {
 // Fit a figure into a box (canvas units). Returns S (canvas units per figure unit)
 export function fitScale(box, mode) {
   if (mode === 'cell') return Math.min((box.h * 0.8) / FIG_H, box.w / 0.72);
-  return Math.min((box.h * 0.9) / FIG_H, box.w / 0.82);
+  return Math.min((box.h * 0.9) / FIG_H, box.w / 0.95);
 }
 
 // Part scale k that keeps grid-mode parts readable through the glass:
@@ -313,7 +313,7 @@ export function drawFigure(ctx, pose, opts) {
     }
     if (opts.hatFloat) pos[1] += opts.hatFloat;
     // keep a tossed hat inside the box
-    const topLimit = (ground - box.y) / S - PART.hatCrown * k;
+    const topLimit = (ground - box.y) / S - (h.world ? PART.hatW * 0.65 : PART.hatCrown) * k;
     if (pos[1] > topLimit) pos[1] = topLimit;
     ctx.save();
     ctx.translate(pos[0], pos[1]);

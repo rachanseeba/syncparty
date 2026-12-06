@@ -139,9 +139,10 @@ export function drawFinale(ctx, g, F) {
   ctx.fillRect(0, 0, w, h);
   ctx.globalAlpha = (1 - phase) * 0.9 * (1 - diya * 0.6);
   ctx.strokeStyle = DIWALI.gold;
-  ctx.lineWidth = 1.2;
+  const rr = 0.01 + phase * R;
+  ctx.lineWidth = Math.min(1.2, rr);
   ctx.beginPath();
-  ctx.arc(cx, cy, 0.01 + phase * R, 0, Math.PI * 2);
+  ctx.arc(cx, cy, rr, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
   if (diya > 0) drawDiya(ctx, g, F.diyaT, diya);

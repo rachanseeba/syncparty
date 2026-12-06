@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Join the Finale</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/show.css">
+<meta name="theme-color" content="#000">
+<style>
+body{background:#000;color:#fff;display:flex;align-items:center;justify-content:center;text-align:center}
+#msg{padding:24px;z-index:2;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+#msg .t{font-size:34px;font-weight:900}
+#msg .s{font-size:15px;opacity:.8;margin-top:8px}
+</style>
+</head>
+<body oncontextmenu="return false">
+<div id="msg"><div class="t">🪔</div><div class="s">Joining…</div></div>
+<script type="module">
+import { ShowLink } from './js/show/link.js';
+import { ClockSync } from './js/show/clock.js';
+import { WakeLock } from './js/show/wakelock.js';
+import { crowdFrame } from './js/show/render.js';
+import { frameInputs } from './js/show/player.js';
+
+const params = new URLSearchParams(location.search);
+const roomCode = (params.get('room') || '').toUpperCase();
+const msg = document.getElementById('msg');
+// Crowd phones never open a realtime connection: they poll show_state over
+// HTTP, so a big crowd can't hit the realtime connection or event caps.
+const link = new ShowLink();
+const clock = new ClockSync(link.sb);
+const wake = new WakeLock();
+let mode = '';
+
+function say(t, s) { msg.innerHTML = `<div class="t">${t}</div><div class="s">${s}</div>`; }
+
+async function boot() {
+  if (!roomCode) return say('😵', 'No room code in this link.');
+  try { await link.openRoom(roomCode); } catch (e) { return say('😵', 'Show ' + roomCode + ' not found.'); }
+  await link.join('crowd');
+  clock.start();
+  link.startPolling(2000);
+  document.body.addEventListener('click', () => { wake.acquire(); document.documentElement.requestFullscreen?.().catch(() => {}); }, { once: true });
+  requestAnimationFrame(frame);
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  const inp = frameInputs(link.state, clock.now());
+  if (!inp.finale) {
+    document.body.style.backgroundColor = '#120a02';
+    if (mode !== 'wait') { mode = 'wait'; say("You're in! 🎉", 'Turn brightness up, tap the screen, and hold your phone up high. The finale starts any second.'); }
+    return;
+  }
+  const f = crowdFrame(inp.finale);
+  document.body.style.backgroundColor = f.color;
+  const m = f.diya ? 'diya' : 'pulse';
+  if (m !== mode) {
+    mode = m;
+    if (f.diya) say('Happy Diwali 🪔', '');
+    else msg.innerHTML = '';
+  }
+}
+
+boot();
+</script>
+</body>
+</html>

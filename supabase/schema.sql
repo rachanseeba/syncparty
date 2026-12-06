@@ -59,3 +59,57 @@ create policy "devices_public_delete" on devices for delete using (true);
 -- ── Indexes ─────────────────────────────────────────────────────────────────
 create index if not exists idx_rooms_code   on rooms(code)     where is_active = true;
 create index if not exists idx_devices_room on devices(room_id) where is_connected = true;
+
+-- ── Diwali show: live state, timeline, per-role joins, shared clock ─────────
+-- show_joins records one row per device per role ('grid' | 'crowd') per room,
+-- which is what the finale metric counts (see view show_metrics).
+alter table rooms add column if not exists show_state jsonb;
+alter table rooms add column if not exists timeline   jsonb;
+
+create table if not exists show_joins (
+  id               uuid default gen_random_uuid() primary key,
+  room_id          uuid references rooms(id) on delete cascade,
+  device_id        varchar(20) not null,
+  role             varchar(10) not null check (role in ('grid', 'crowd')),
+  slot             integer,
+  user_agent       text,
+  clock_offset_ms  double precision,
+  rtt_ms           double precision,
+  battery          double precision,
+  wake_lock        varchar(20),
+  joined_at        timestamptz default now(),
+  last_seen        timestamptz default now(),
+  unique (room_id, device_id, role)
+);
+
+alter table show_joins enable row level security;
+drop policy if exists "show_joins_public_read"   on show_joins;
+drop policy if exists "show_joins_public_insert" on show_joins;
+drop policy if exists "show_joins_public_update" on show_joins;
+drop policy if exists "show_joins_public_delete" on show_joins;
+create policy "show_joins_public_read"   on show_joins for select using (true);
+create policy "show_joins_public_insert" on show_joins for insert with check (true);
+create policy "show_joins_public_update" on show_joins for update using (true);
+create policy "show_joins_public_delete" on show_joins for delete using (true);
+
+create index if not exists idx_show_joins_room on show_joins(room_id, role);
+
+-- Server clock for NTP-style sync (js/show/clock.js). Over HTTP on purpose:
+-- realtime broadcast deliveries count toward the plan's events/s cap.
+create or replace function sp_now() returns double precision
+  language sql volatile
+  set search_path = ''
+  as $$ select (extract(epoch from clock_timestamp()) * 1000)::double precision $$;
+grant execute on function sp_now() to anon, authenticated;
+
+create or replace view show_metrics with (security_invoker = on) as
+select r.id as room_id,
+       r.code,
+       count(distinct j.device_id) filter (where j.role = 'grid')  as grid_devices,
+       count(distinct j.device_id) filter (where j.role = 'crowd') as crowd_devices,
+       round(count(distinct j.device_id) filter (where j.role = 'crowd')::numeric
+             / nullif(count(distinct j.device_id) filter (where j.role = 'grid'), 0), 2) as crowd_per_grid
+from rooms r
+left join show_joins j on j.room_id = r.id
+group by r.id, r.code;
+grant select on show_metrics to anon, authenticated;

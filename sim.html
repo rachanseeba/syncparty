@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" class="page-html">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grid Simulator</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/show.css">
+<style>
+#mat{display:grid;gap:5px;background:#111;padding:8px;border-radius:10px;width:max-content;margin:0 auto}
+#mat iframe,#mat .gap{border:0;display:block;background:#000;border-radius:3px}
+#mat .gap{display:flex;align-items:center;justify-content:center;color:#333;font-size:11px}
+</style>
+</head>
+<body class="page">
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+    <div><h1><span class="acc">Grid simulator</span></h1><div class="sub" id="info"></div></div>
+    <div class="row">
+      <button id="resetBtn">Reset measurements</button>
+      <span class="pill" id="spreadNow">spread: –</span>
+      <span class="pill" id="spreadMax">max: –</span>
+    </div>
+  </div>
+  <div class="panel"><div id="mat"></div></div>
+  <div class="panel">
+    <h2>Cut landing (real time between first and last phone showing each new frame state)</h2>
+    <div style="overflow:auto;max-height:320px"><table id="cutTable"></table></div>
+  </div>
+  <div class="panel">
+    <h2>Per-phone clock error (shared clock − true clock, after sync; each phone had an injected skew)</h2>
+    <div style="overflow:auto;max-height:260px"><table id="errTable"></table></div>
+  </div>
+</div>
+<script type="module">
+import { ShowLink } from './js/show/link.js';
+import { normGrid } from './js/show/layout.js';
+
+const $ = (id) => document.getElementById(id);
+const p = new URLSearchParams(location.search);
+const room = (p.get('room') || '').toUpperCase();
+const missing = new Set((p.get('missing') || '').split(',').filter(Boolean).map(Number));
+const skewMode = p.get('skew') || 'random';
+const cellW = parseInt(p.get('w') || '54');
+
+const link = new ShowLink();
+await link.openRoom(room);
+const g = normGrid({ rows: p.get('rows') || link.state.grid.rows, cols: p.get('cols') || link.state.grid.cols, aspect: link.state.grid.aspect });
+// slots=a-b shows a subset, so a test can spread phones over several browser
+// contexts (each with its own connection pool, like separate real phones)
+const [lo, hi] = (p.get('slots') || `1-${g.rows * g.cols}`).split('-').map(Number);
+const frames = [];
+const mat = $('mat');
+mat.style.gridTemplateColumns = `repeat(${Math.min(g.cols, hi - lo + 1)}, ${cellW}px)`;
+for (let s = lo; s <= hi; s++) {
+  if (missing.has(s)) {
+    const d = document.createElement('div');
+    d.className = 'gap'; d.style.width = cellW + 'px'; d.style.height = Math.round(cellW * g.aspect) + 'px'; d.textContent = s + ' ✕';
+    mat.appendChild(d);
+    continue;
+  }
+  const skew = skewMode === 'random' ? Math.round((Math.random() * 2 - 1) * 5000) : parseFloat(skewMode) || 0;
+  const f = document.createElement('iframe');
+  f.width = cellW; f.height = Math.round(cellW * g.aspect);
+  f.src = `grid.html?room=${room}&slot=${s}&sim=1&relay=1&skew=${skew}`;
+  f.dataset.slot = s; f.dataset.skew = skew;
+  mat.appendChild(f);
+  frames.push(f);
+}
+// One realtime subscription for the whole simulated grid, relayed into each
+// iframe: 48 websockets would exhaust the browser's per-proxy socket pool and
+// starve the clock-sync requests (real phones each subscribe themselves).
+link.onState = (st) => frames.forEach((f) => { try { f.contentWindow.__sp.applyState(st); } catch (e) {} });
+link.subscribe();
+$('info').textContent = `Room ${room} · ${g.rows}×${g.cols} · ${frames.length} simulated phones · ${missing.size} missing · injected clock skew: ${skewMode === 'random' ? '±5 s random' : skewMode + ' ms'}`;
+
+let since = 0, maxSpread = 0;
+const spikes = [];
+$('resetBtn').onclick = () => { since = performance.timeOrigin + performance.now(); maxSpread = 0; };
+
+function samples() {
+  return frames.map((f) => { try { return { ...f.contentWindow.__sp.sample(), skew: +f.dataset.skew }; } catch (e) { return null; } }).filter((s) => s && s.offset != null);
+}
+
+// All iframes share this thread, so sampling them back to back is one instant.
+function measure() {
+  const ss = samples();
+  if (ss.length < 2) return null;
+  const errs = ss.map((s) => s.shared - s.real);
+  const mean = errs.reduce((a, b) => a + b, 0) / errs.length;
+  const spread = Math.max(...errs) - Math.min(...errs);
+  return { n: ss.length, spread, mean, rows: ss.map((s, i) => ({ slot: s.slot, skew: s.skew, err: errs[i] - mean, rtt: s.rtt, samples: s.samples })) };
+}
+
+function cutReport(sinceReal = since) {
+  const first = new Map(); // key -> [real per phone]
+  for (const f of frames) {
+    let cuts;
+    try { cuts = f.contentWindow.__sp.cuts; } catch (e) { continue; }
+    const seen = new Set();
+    for (const c of cuts) {
+      if (c.real < sinceReal || seen.has(c.key) || c.key === 'idle') continue;
+      seen.add(c.key);
+      if (!first.has(c.key)) first.set(c.key, []);
+      first.get(c.key).push(c.real);
+    }
+  }
+  return [...first.entries()].map(([key, reals]) => ({ key, phones: reals.length, at: Math.min(...reals), spread: Math.max(...reals) - Math.min(...reals) })).sort((a, b) => a.at - b.at);
+}
+
+// frame interval of this (headless) browser: cut landing can't be finer than one frame
+const dts = []; let lastTs = 0;
+(function fr(ts) { if (lastTs) { dts.push(ts - lastTs); if (dts.length > 240) dts.shift(); } lastTs = ts; requestAnimationFrame(fr); })(0);
+const frameMs = () => { const a = dts.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+window.__simRaw = () => frames.map((f) => {
+  try { const w = f.contentWindow.__sp, x = w.sample(); return { slot: x.slot, skew: +f.dataset.skew, err: x.offset == null ? null : x.shared - x.real, rtt: x.rtt, cuts: w.cuts.slice() }; } catch (e) { return null; }
+}).filter(Boolean);
+window.__simReport = (sinceReal) => ({ sync: measure(), maxSpread, frameMs: frameMs(), synced: samples().length, total: frames.length, spikes: spikes.filter((x) => x.at >= (sinceReal ?? since)), cuts: cutReport(sinceReal ?? since) });
+
+setInterval(() => {
+  const m = measure();
+  if (!m) return;
+  maxSpread = Math.max(maxSpread, m.spread);
+  if (m.spread > 40) {
+    const worst = m.rows.reduce((a, b) => (Math.abs(b.err) > Math.abs(a.err) ? b : a));
+    spikes.push({ at: performance.timeOrigin + performance.now(), spread: m.spread, slot: worst.slot, err: worst.err, rtt: worst.rtt });
+    if (spikes.length > 100) spikes.shift();
+  }
+  $('spreadNow').textContent = `clock spread now: ${m.spread.toFixed(1)} ms (${m.n} phones)`;
+  $('spreadMax').textContent = `max since reset: ${maxSpread.toFixed(1)} ms`;
+  $('errTable').innerHTML = '<tr><th>slot</th><th>injected skew ms</th><th>residual error ms</th><th>best rtt ms</th><th>samples</th></tr>' +
+    m.rows.map((r) => `<tr><td>${r.slot}</td><td>${r.skew}</td><td>${r.err.toFixed(1)}</td><td>${r.rtt}</td><td>${r.samples}</td></tr>`).join('');
+  const cuts = cutReport();
+  $('cutTable').innerHTML = '<tr><th>frame state</th><th>phones</th><th>landing spread ms</th></tr>' +
+    cuts.map((c) => `<tr><td class="mono">${c.key}</td><td>${c.phones}</td><td class="${c.spread <= 30 ? 'ok' : 'bad'}">${c.spread.toFixed(1)}</td></tr>`).join('');
+}, 500);
+</script>
+</body>
+</html>
