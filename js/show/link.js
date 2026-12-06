@@ -46,9 +46,11 @@ export class ShowLink {
     this._role = null;
   }
 
-  async createRoom() {
-    for (let i = 0; i < 12; i++) {
-      const code = generateRoomCode();
+  // With `fixed`, claim that exact code (a permanent stage code like VIBE).
+  async createRoom(fixed) {
+    if (fixed && !/^[A-Z0-9]{4}$/.test(fixed)) throw new Error('A room code is 4 letters or digits.');
+    for (let i = 0; i < (fixed ? 1 : 12); i++) {
+      const code = fixed || generateRoomCode();
       const { data, error } = await this.sb
         .from('rooms')
         .insert({ code, host_device_id: this.deviceId, show_state: DEFAULT_STATE })
@@ -56,6 +58,7 @@ export class ShowLink {
         .single();
       if (!error) { this._setRoom(data); return data.code; }
       if (error.code !== '23505') throw error;
+      if (fixed) throw new Error('Room ' + fixed + ' already exists.');
     }
     throw new Error('Could not allocate a room code, please try again');
   }

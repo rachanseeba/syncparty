@@ -1,0 +1,4 @@
+# Short, permanent links for a room code (Cloudflare Pages)
+/g/:code  /grid?room=:code    302
+/j/:code  /finale?room=:code  302
+/h/:code  /show?room=:code    302
