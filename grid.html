@@ -184,7 +184,7 @@ $('changeSlot').onclick = (e) => { e.preventDefault(); pickSlot(); };
 function fsHint() {
   const el = $('fsNote');
   if (standalone || !iOS) { el.style.display = 'none'; return; }
-  el.innerHTML = '<b>Full screen on iPhone:</b> tap <b>Share</b> (the square with the arrow; on newer iOS it's under <b>•••</b>) → <b>Add to Home Screen</b> → <b>Add</b>. Then close Safari and open <b>Grid</b> from the home screen. It opens this room with no browser bars.';
+  el.innerHTML = '<b>Full screen on iPhone:</b> tap <b>Share</b> (the square with the arrow; on newer iOS it is under <b>•••</b>) → <b>Add to Home Screen</b> → <b>Add</b>. Then close Safari and open <b>Grid</b> from the home screen. It opens this room with no browser bars.';
   el.style.display = 'block';
 }
 
