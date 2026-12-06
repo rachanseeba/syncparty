@@ -1,13 +1,19 @@
-# Diwali show: Pepper's-ghost phone grid
+# Grid show: Pepper's-ghost phone grid
 
 30–60 phones lie flat, screens up, on a numbered floor mat under a 45° acrylic
 sheet. Each phone draws only its own rectangle of one shared canvas, so the grid
 reads as one display floating in the glass. Pure black (`#000`) reads as transparent.
 
-Show flow: **Act 1** beat-synced light patterns → **reveal** (black hold, hat,
-gloves, shoes) → **Act 2** "invisible man" dance that cuts between scales →
-**Act 3** finale: QR on screen, the room joins and pulses, then a diya and
-"HAPPY DIWALI".
+Show flow: **Act 1** beat-synced electric light patterns → **reveal** (black
+hold, then the figure powers on piece by piece) → **Act 2** dance that cuts
+between scales → **Act 3** finale: QR on screen, the room joins and pulses,
+then fireworks and the finale text (default "HAPPY / NEW YEAR / <year>", set
+on the host page).
+
+Look: electric palette (cyan, blue, violet, magenta, white-hot flashes,
+lightning bolts). The figure is a glowing **neon stick figure** with a hat;
+**Style** on the host switches to the "invisible man" (hat, gloves and shoes
+only).
 
 ## Pages
 
@@ -15,13 +21,13 @@ gloves, shoes) → **Act 2** "invisible man" dance that cuts between scales →
 |---|---|---|
 | `show.html` | host laptop | Creates the room, loads timeline + audio, plays, live toggles, tests, finale/QR, slot health, metric |
 | `grid.html?room=CODE` | each mat phone | Pick slot → big slot number → pre-show checklist → renders its slot |
-| `finale.html?room=CODE` | audience phones (QR) | Joins as `crowd`, pulses to the beat, warm glow after the diya |
+| `finale.html?room=CODE` | audience phones (QR) | Joins as `crowd`, pulses to the beat, flashes with the fireworks |
 | `author.html` | host, before the day | Waveform, tap beats/hits, segment/pose/scale lanes, presets, readability warnings, preview, save/send |
 | `sim.html?room=CODE` | rehearsal / testing | Simulated grid of `grid.html` iframes with injected clock skew; measures sync and cut landing |
 
 Code lives in `js/show/`: `layout.js` (slot geometry, slot-aligned sections,
 ghost flip/mirror), `figure.js` (skeleton, poses, signature moves, hat actions,
-invisible/stick drawing, readability maths), `effects.js` (Act 1),
+neon/invisible drawing, readability maths), `effects.js` (Act 1),
 `timeline.js` (segments, scale modes, ripple/mirror, presets, sample show),
 `render.js` (one frame, drawn in a single pass), `player.js`, `clock.js`,
 `link.js`, `wakelock.js`.
@@ -34,26 +40,26 @@ repo: load your own copy on the host page each time.
 
 | Time | Section | What the grid does |
 |---|---|---|
-| 0:00–0:16 | soft intro | slow gold/saffron breathing washes |
+| 0:00–0:16 | soft intro | slow cyan/blue breathing washes |
 | 0:16–0:22 | build | sweeps getting brighter |
-| 0:22–4:16 | song (120 bpm) | Act 1 patterns, section by section; strobe + sparkle on the big hits |
+| 0:22–4:16 | song (120 bpm) | Act 1 patterns, section by section; strobe, lightning and sparkle on the big hits |
 | 4:05–4:16 | drop | washes fade out |
 | 4:16.5 | slower dance section (117.5 bpm) | black hold |
-| 4:20.6 / 4:21.5 / 4:22.1 | first hits | hat, then gloves, then shoes appear |
+| 4:20.6 / 4:21.5 / 4:22.1 | first hits | the figure powers on: head + hat, then arms, then body and legs |
 | 4:22.6–4:45 | accent run | pops on every hit, hat tip, rubber legs, hat toss (4:31.3, caught 4:32.9), float slide, freeze, hat spin (4:39.4), kicks |
 | 4:45–5:02 | loud final section | Shatter & Rebuild: full grid → every phone → ripple → mirror → build back |
 | 5:02–5:10 | ending | jumps, hat toss on 5:06.5 caught on 5:07.5, pops, freeze on the last hit, bow |
 | 5:12.5 | first stop-hit | finale: grid pulses, host shows the QR |
-| 5:16.5 | last stop-hit | diya and "HAPPY DIWALI" |
+| 5:16.5 | last stop-hit | fireworks and the finale text |
 
 To use it: on the host page, **Load Muqabala show**, then **Load audio file**
 (the same track). Use **Play from** `250` to rehearse just the dance. On the
 authoring page, **Muqabala show** loads it for fine-tuning.
 
-The diya comes 4 s after the finale starts, before most of the crowd has
-scanned. Phones that join later still glow warm. If you'd rather keep the room
-pulsing until everyone has joined, delete `diya_after_beats` from the finale
-segment and press **Diya in 2 beats** by hand.
+The fireworks come 4 s after the finale starts, before most of the crowd has
+scanned. Phones that join later still flash along. If you'd rather keep the
+room pulsing until everyone has joined, delete `celebrate_after_beats` from the
+finale segment and press **Celebrate in 2 beats** by hand.
 
 Chrome decodes the AAC with the same timing as the analysis. Safari may start
 up to about 50 ms late; correct it with **Nudge**.
@@ -101,7 +107,7 @@ finale.
 - Every cut landed on all 48 phones within **30 ms** (most of it is one 16.7 ms
   display frame): act 1 5 ms, reveal 6/8/18/5 ms, grid 7 ms, quadrants 18 ms,
   cell unison 20 ms, ripple 21 ms, mirror 19 ms, build 21 ms, finale 21 ms,
-  diya 30 ms.
+  celebration 30 ms.
 - Metric (room S576): 48 grid devices, 3 crowd devices.
 - Readability warning fires on the 2×2-slot "build" step (hat 0.55–0.63 slots).
 
@@ -178,15 +184,15 @@ smaller mats, keep sections to brief "build" steps, or skip them.
    a dark room. Black around the sheet (a black cloth backdrop) helps a lot.
 7. **Orientation calibration (about 10 s).** Turn on **Readability test**
    (grid). If the figure looks upside down in the glass, toggle **Flip vertical**.
-   If the hat tilts the wrong way or text reads mirrored (use the finale "HAPPY
-   DIWALI" to check), toggle **Mirror horizontal**.
+   If the hat tilts the wrong way or text reads mirrored (use the finale text
+   to check), toggle **Mirror horizontal**.
 8. **Brightness and intensity.** All phones at max brightness, with True Tone
    or auto-brightness off. Judge bloom through the glass with the readability
-   test. Lower the **Intensity cap** (default 80%) if the gloves smear. Switch
+   test. Lower the **Intensity cap** (default 80%) if the neon lines smear. Switch
    the test to 2×2 and cell to see how the smaller figures hold up from the
    back of the room.
 9. **Sync check.** Use **Sync flash test**: all phones flash on each whole
-   second while a gold bar sweeps across the whole grid. Film it in slow motion
+   second while a cyan bar sweeps across the whole grid. Film it in slow motion
    (240 fps); the bar should cross the phone gaps without stepping. The
    dashboard shows each phone's offset and RTT. Phones with RTT above about
    300 ms or a stale tile should reload `grid.html`.
@@ -201,5 +207,5 @@ smaller mats, keep sections to brief "build" steps, or skip them.
     phone mid-show: its slot goes black and the show continues.
 12. **Finale.** At the end of the dance the finale starts and the host shows
     the QR full screen (or press **Trigger finale + QR**). Have 3–5 people scan
-    it, then press **Diya in 2 beats**. Check the metric panel: grid devices vs
+    it, then press **Celebrate in 2 beats**. Check the metric panel: grid devices vs
     finale crowd devices.

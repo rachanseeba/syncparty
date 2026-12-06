@@ -14,15 +14,17 @@ export const DEFAULT_STATE = {
   startAt: null, // shared-clock ms when show time 0 happens (null = stopped)
   flipV: false,
   mirrorH: false,
-  style: 'invisible',
+  style: 'neon', // 'neon' stick figure | 'invisible' (hat, gloves, shoes)
+  look: 2, // rooms saved before the neon look switch to it once
   intensity: 0.8,
   nudge: 0, // ms; positive delays the visuals (speaker latency)
   flashOnCut: false,
   test: null, // null | {kind:'readability', scale} | {kind:'sync'}
   identify: false,
   finaleAt: null, // shared-clock ms
-  diyaAt: null,
+  celebrateAt: null, // shared-clock ms: fireworks + finale text
   finaleBpm: 100,
+  finaleText: '', // lines split by '/'; empty = HAPPY / NEW YEAR / <year>
   timelineRev: 0,
 };
 
@@ -80,6 +82,7 @@ export class ShowLink {
     if (!s || (s.rev ?? 0) <= this.state.rev) return false;
     const prevTl = this.state.timelineRev;
     this.state = { ...DEFAULT_STATE, ...s };
+    if (!s.look) Object.assign(this.state, { style: 'neon', look: DEFAULT_STATE.look });
     this.onState?.(this.state);
     if (this.state.timelineRev !== prevTl) this.onTimeline?.();
     return true;

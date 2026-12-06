@@ -2,4 +2,4 @@
 Synchronized phone light show. No app download, just a URL.
 **Live at: turnonthevibe.party**
 
-**Diwali show** (Pepper's-ghost phone grid + invisible-man dance + crowd finale): see [docs/diwali-show.md](docs/diwali-show.md).
+**Grid show** (Pepper's-ghost phone grid + neon stick-figure dance + crowd finale): see [docs/grid-show.md](docs/grid-show.md).

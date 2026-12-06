@@ -3,7 +3,7 @@
 // one pass inside a single rAF callback, so a cut never shows half-drawn.
 import { applyView, canvasSize, visibleRect, rectsOverlap, figureBoxes } from './layout.js';
 import { drawFigure, DEFAULT_PALETTE, getPose, fitScale, partScaleFor } from './figure.js';
-import { drawEffects, DIWALI } from './effects.js';
+import { drawEffects, ELECTRIC, mulberry32 } from './effects.js';
 import { segmentAt, poseAt, hatAt, scaleAt, figureLayout, rippleDelay, revealAt } from './timeline.js';
 
 const FLASH_MS = 45; // "one frame" of black on a cut, robust to 30-120Hz screens
@@ -11,8 +11,8 @@ const FLASH_MS = 45; // "one frame" of black on a cut, robust to 30-120Hz screen
 /**
  * R = {
  *   c: compiled timeline, t: show ms (may be negative), view: {rect, pxW, pxH, flipV, mirrorH},
- *   opts: {style, intensity, flashOnCut, palette},
- *   finale: null | {beatT, beat, diyaT}   (ms since finale anchor / since diya; diyaT null = not yet)
+ *   opts: {style, intensity, flashOnCut, palette, finaleText},
+ *   finale: null | {beatT, beat, celebrateT}   (ms since finale anchor / since the celebration; null = not yet)
  *   test: null | {kind:'readability', scale} | {kind:'sync', now}
  * }
  */
@@ -32,14 +32,14 @@ export function renderFrame(ctx, R) {
 
   if (R.test?.kind === 'readability') drawReadabilityTest(ctx, c, R.test.scale || { mode: 'grid' }, opts);
   else if (R.test?.kind === 'sync') drawSyncTest(ctx, g, R.test.now);
-  else if (R.finale) drawFinale(ctx, g, R.finale);
+  else if (R.finale) drawFinale(ctx, g, { ...R.finale, text: opts.finaleText });
   else if (R.t >= 0) {
     const seg = segmentAt(c, R.t);
     if (seg) {
       if (seg.type === 'pattern') drawEffects(ctx, seg, R.t, g);
       else if (seg.type === 'transition') drawReveal(ctx, c, seg, R.t, opts);
       else if (seg.type === 'figure') drawFigureSegment(ctx, c, seg, R.t, opts, vis);
-      else if (seg.type === 'finale') drawFinale(ctx, g, { beatT: R.t - seg.start_ms, beat: 60000 / (seg.bpm || c.tl.bpm || 100), diyaT: diyaFromSeg(seg, R.t, c) });
+      else if (seg.type === 'finale') drawFinale(ctx, g, { beatT: R.t - seg.start_ms, beat: 60000 / (seg.bpm || c.tl.bpm || 100), celebrateT: celebrateFromSeg(seg, R.t, c), text: opts.finaleText });
     }
   }
 
@@ -55,9 +55,9 @@ export function renderFrame(ctx, R) {
   }
 }
 
-function diyaFromSeg(seg, t, c) {
-  if (seg.diya_after_beats == null) return null;
-  const at = seg.start_ms + seg.diya_after_beats * (60000 / (seg.bpm || c.tl.bpm || 100));
+function celebrateFromSeg(seg, t, c) {
+  if (seg.celebrate_after_beats == null) return null;
+  const at = seg.start_ms + seg.celebrate_after_beats * (60000 / (seg.bpm || c.tl.bpm || 100));
   return t >= at ? t - at : null;
 }
 
@@ -83,7 +83,7 @@ function drawReveal(ctx, c, seg, t, opts) {
   const rv = revealAt(seg, t, c.beat);
   if (rv.hat <= 0) return; // the black hold
   drawFigure(ctx, getPose(seg.pose || 'idle_a'), {
-    box: L.boxes[0], S: L.S, k: L.k, style: opts.style === 'stick' && rv.shoes >= 1 ? 'stick' : 'invisible',
+    box: L.boxes[0], S: L.S, k: L.k, style: opts.style,
     palette: opts.palette || DEFAULT_PALETTE, reveal: rv, hatFloat: rv.float,
   });
 }
@@ -92,7 +92,7 @@ function drawReveal(ctx, c, seg, t, opts) {
 function drawReadabilityTest(ctx, c, scale, opts) {
   const L = figureLayout(c, scale);
   for (const box of L.boxes) {
-    drawFigure(ctx, getPose('arms_v'), { box, S: L.S, k: L.k, style: 'invisible', palette: opts.palette || DEFAULT_PALETTE });
+    drawFigure(ctx, getPose('arms_v'), { box, S: L.S, k: L.k, style: opts.style, palette: opts.palette || DEFAULT_PALETTE });
   }
 }
 
@@ -102,17 +102,17 @@ function drawSyncTest(ctx, g, now) {
   const { w, h } = canvasSize(g);
   const ms = ((now % 1000) + 1000) % 1000;
   if (ms < 80) {
-    ctx.fillStyle = '#FFF3D6';
+    ctx.fillStyle = ELECTRIC.white;
     ctx.fillRect(0, 0, w, h);
     return;
   }
   const x = (ms / 1000) * (w + 1) - 0.5;
-  ctx.fillStyle = DIWALI.gold;
+  ctx.fillStyle = ELECTRIC.cyan;
   ctx.fillRect(x - 0.15, 0, 0.3, h);
   const sec = Math.floor(now / 1000) % 10;
   ctx.save();
   ctx.scale(0.01, 0.01);
-  ctx.fillStyle = DIWALI.saffron;
+  ctx.fillStyle = ELECTRIC.magenta;
   ctx.font = `900 ${Math.round(g.aspect * 60)}px Outfit, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -120,100 +120,148 @@ function drawSyncTest(ctx, g, now) {
   ctx.restore();
 }
 
-// Finale on the grid: warm pulse + ripple on every beat; then a diya and
-// "HAPPY DIWALI" across the grid.
+// Finale text: lines split by '/'. Empty = HAPPY / NEW YEAR / the coming
+// year (next year from October, this year until then).
+export function finaleLines(text) {
+  const t = (text || '').trim();
+  if (t) return t.split('/').map((x) => x.trim()).filter(Boolean).slice(0, 4);
+  const d = new Date();
+  return ['HAPPY', 'NEW YEAR', String(d.getFullYear() + (d.getMonth() >= 9 ? 1 : 0))];
+}
+
+// Finale on the grid: an electric pulse + ring on every beat; on the
+// celebration, fireworks and the finale text across the whole grid.
 export function drawFinale(ctx, g, F) {
   const { w, h } = canvasSize(g);
   const phase = ((F.beatT / F.beat) % 1 + 1) % 1;
+  const beatN = Math.floor(F.beatT / F.beat);
   const pulse = Math.exp(-phase * 4);
-  const diya = F.diyaT != null ? Math.min(1, F.diyaT / 1500) : 0;
+  const cel = F.celebrateT != null ? Math.min(1, F.celebrateT / 1200) : 0;
+  const col = beatN % 2 ? ELECTRIC.magenta : ELECTRIC.cyan;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   const cx = w / 2, cy = h / 2, R = Math.hypot(w, h) / 2;
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-  grad.addColorStop(0, DIWALI.saffron);
-  grad.addColorStop(0.6, DIWALI.red);
+  grad.addColorStop(0, col);
+  grad.addColorStop(0.6, ELECTRIC.violet);
   grad.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.globalAlpha = (0.2 + 0.6 * pulse) * (1 - diya * 0.75);
+  ctx.globalAlpha = (0.15 + 0.6 * pulse) * (1 - cel * 0.85);
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
-  ctx.globalAlpha = (1 - phase) * 0.9 * (1 - diya * 0.6);
-  ctx.strokeStyle = DIWALI.gold;
+  ctx.globalAlpha = (1 - phase) * 0.9 * (1 - cel);
+  ctx.strokeStyle = ELECTRIC.white;
   const rr = 0.01 + phase * R;
-  ctx.lineWidth = Math.min(1.2, rr);
+  ctx.lineWidth = Math.min(0.7, rr);
   ctx.beginPath();
   ctx.arc(cx, cy, rr, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  if (diya > 0) drawDiya(ctx, g, F.diyaT, diya);
+  if (cel > 0) {
+    drawFireworks(ctx, g, F.celebrateT);
+    drawFinaleText(ctx, g, finaleLines(F.text), cel, F.celebrateT);
+  }
 }
 
-function drawDiya(ctx, g, t, a) {
+// Deterministic fireworks: burst i starts at i*BURST_MS, at a seeded spot.
+const BURST_MS = 420, BURST_LIFE = 1600;
+function drawFireworks(ctx, g, t) {
   const { w, h } = canvasSize(g);
-  const cx = w / 2, cy = h * 0.52;
-  const s = Math.min(w * 0.42, h * 0.2);
+  const cols = [ELECTRIC.cyan, ELECTRIC.magenta, ELECTRIC.lime, ELECTRIC.violet, ELECTRIC.white, ELECTRIC.blue];
+  const size = Math.min(w, h);
   ctx.save();
-  ctx.globalAlpha = a;
-  // flame glow (an effect, so glow is allowed)
-  const flick = 1 + 0.08 * Math.sin(t / 90) + 0.05 * Math.sin(t / 37 + 1.3);
-  const fy = cy - s * 0.55;
-  const glow = ctx.createRadialGradient(cx, fy, 0, cx, fy, s * 1.6 * flick);
-  glow.addColorStop(0, 'rgba(255,200,80,0.55)');
-  glow.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = glow;
-  ctx.fillRect(cx - s * 2, fy - s * 2, s * 4, s * 4);
-  ctx.globalCompositeOperation = 'source-over';
-  // lamp bowl
-  ctx.fillStyle = DIWALI.saffron;
-  ctx.beginPath();
-  ctx.moveTo(cx - s, cy - s * 0.12);
-  ctx.quadraticCurveTo(cx, cy + s * 0.9, cx + s, cy - s * 0.12);
-  ctx.quadraticCurveTo(cx + s * 1.15, cy - s * 0.3, cx + s * 1.25, cy - s * 0.32);
-  ctx.lineTo(cx + s * 0.8, cy - s * 0.12);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = DIWALI.red;
-  ctx.fillRect(cx - s * 0.75, cy - s * 0.02, s * 1.5, s * 0.12);
-  // flame
-  const fh = s * 0.75 * flick, fw = s * 0.28;
-  ctx.fillStyle = DIWALI.gold;
-  ctx.beginPath();
-  ctx.moveTo(cx, fy - fh * 0.75);
-  ctx.quadraticCurveTo(cx + fw, fy + fh * 0.05, cx, fy + fh * 0.35);
-  ctx.quadraticCurveTo(cx - fw, fy + fh * 0.05, cx, fy - fh * 0.75);
-  ctx.fill();
-  ctx.fillStyle = '#FFF6DE';
-  ctx.beginPath();
-  ctx.ellipse(cx, fy + fh * 0.12, fw * 0.32, fh * 0.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  // text: HAPPY above, DIWALI below, fitted to the canvas width
-  ctx.fillStyle = DIWALI.gold;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.scale(0.01, 0.01);
-  for (const [txt, y] of [['HAPPY', h * 0.17], ['DIWALI', h * 0.86]]) {
-    ctx.font = '900 100px Outfit, sans-serif';
-    const mw = ctx.measureText(txt).width;
-    const size = Math.min((w * 0.94 * 100 * 100) / mw, h * 0.16 * 100);
-    ctx.font = `900 ${Math.round(size)}px Outfit, sans-serif`;
-    ctx.fillText(txt, cx * 100, y * 100);
+  ctx.lineCap = 'round';
+  const last = Math.floor(t / BURST_MS);
+  for (let i = Math.max(0, last - Math.ceil(BURST_LIFE / BURST_MS)); i <= last; i++) {
+    const age = t - i * BURST_MS;
+    if (age < 0 || age > BURST_LIFE) continue;
+    const rng = mulberry32(5000 + i);
+    const x = w * (0.1 + 0.8 * rng()), y = h * (0.08 + 0.84 * rng());
+    const c1 = cols[Math.floor(rng() * cols.length)], c2 = cols[Math.floor(rng() * cols.length)];
+    const u = age / BURST_LIFE;
+    const rad = size * (0.16 + 0.14 * rng()) * (1 - Math.pow(1 - Math.min(1, u * 1.6), 3));
+    const fall = size * 0.06 * u * u;
+    const n = 16 + Math.floor(rng() * 8);
+    const fade = Math.pow(1 - u, 1.4);
+    // flash at the burst centre
+    if (age < 120) {
+      ctx.globalAlpha = 1 - age / 120;
+      ctx.fillStyle = ELECTRIC.white;
+      ctx.beginPath(); ctx.arc(x, y, size * 0.05, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let p = 0; p < n; p++) {
+      const a = (p / n) * Math.PI * 2 + rng() * 0.2;
+      const r1 = rad, r0 = rad * 0.72;
+      const px = x + Math.cos(a) * r1, py = y + Math.sin(a) * r1 + fall;
+      ctx.strokeStyle = p % 2 ? c1 : c2;
+      ctx.globalAlpha = fade * 0.9;
+      ctx.lineWidth = size * 0.024;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0 + fall * 0.8);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      // twinkle at the tip
+      if ((Math.floor(age / 60) + p) % 3) {
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = ELECTRIC.white;
+        ctx.beginPath(); ctx.arc(px, py, size * 0.016, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
   ctx.restore();
 }
 
-// Crowd phone colour for the finale: warm pulse on the beat, steady glow after the diya.
+// Neon text: wide glow, then a bright core, each line fitted to the width.
+function drawFinaleText(ctx, g, lines, a, t) {
+  const { w, h } = canvasSize(g);
+  const n = lines.length;
+  const lineH = Math.min(h * 0.8 / n, h * 0.24);
+  const top = h / 2 - (lineH * n) / 2;
+  const cols = [ELECTRIC.cyan, ELECTRIC.magenta, ELECTRIC.lime, ELECTRIC.violet];
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.scale(0.01, 0.01);
+  lines.forEach((txt, i) => {
+    ctx.font = '900 100px Outfit, sans-serif';
+    const mw = ctx.measureText(txt).width || 1;
+    const size = Math.min((w * 0.92 * 100 * 100) / mw, lineH * 0.82 * 100);
+    ctx.font = `900 ${Math.round(size)}px Outfit, sans-serif`;
+    const x = (w / 2) * 100, y = (top + lineH * (i + 0.5)) * 100;
+    const flick = 0.9 + 0.1 * Math.sin(t / 70 + i * 1.7);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = cols[i % cols.length];
+    for (const [lw, al] of [[size * 0.22, 0.18], [size * 0.1, 0.45]]) {
+      ctx.globalAlpha = a * al * flick;
+      ctx.lineWidth = lw;
+      ctx.strokeText(txt, x, y);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = a;
+    ctx.fillStyle = ELECTRIC.white;
+    ctx.fillText(txt, x, y);
+  });
+  ctx.restore();
+}
+
+// Crowd phone colour for the finale: electric pulse on the beat; after the
+// celebration, fast colour flashes, in sync on every crowd phone.
 export function crowdFrame(F) {
   const phase = ((F.beatT / F.beat) % 1 + 1) % 1;
-  if (F.diyaT != null) {
-    const flick = 0.85 + 0.1 * Math.sin(F.diyaT / 110) + 0.05 * Math.sin(F.diyaT / 41);
-    return { color: `rgb(${Math.round(255 * flick)},${Math.round(150 * flick)},${Math.round(40 * flick)})`, diya: true };
+  const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  if (F.celebrateT != null) {
+    const cols = [ELECTRIC.cyan, ELECTRIC.magenta, ELECTRIC.lime, ELECTRIC.violet, ELECTRIC.white, ELECTRIC.blue];
+    const tick = Math.floor(F.celebrateT / 180);
+    const [r, g, b] = hex(cols[Math.floor(mulberry32(tick)() * cols.length)]);
+    const k = 0.55 + 0.45 * Math.exp(-((F.celebrateT % 180) / 180) * 3);
+    return { color: `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`, celebrate: true };
   }
   const pulse = Math.exp(-phase * 4);
   const beatN = Math.floor(F.beatT / F.beat);
-  const [r, g, b] = beatN % 2 ? [255, 143, 0] : [255, 195, 0];
+  const [r, g, b] = hex(beatN % 2 ? ELECTRIC.magenta : ELECTRIC.cyan);
   const k = 0.12 + 0.88 * pulse;
-  return { color: `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`, diya: false };
+  return { color: `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`, celebrate: false };
 }
 
 // Sizing helpers for UI readouts

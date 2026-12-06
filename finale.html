@@ -15,12 +15,12 @@ body{background:#000;color:#fff;display:flex;align-items:center;justify-content:
 </style>
 </head>
 <body oncontextmenu="return false">
-<div id="msg"><div class="t">🪔</div><div class="s">Joining…</div></div>
+<div id="msg"><div class="t">⚡</div><div class="s">Joining…</div></div>
 <script type="module">
 import { ShowLink } from './js/show/link.js';
 import { ClockSync } from './js/show/clock.js';
 import { WakeLock } from './js/show/wakelock.js';
-import { crowdFrame } from './js/show/render.js';
+import { crowdFrame, finaleLines } from './js/show/render.js';
 import { frameInputs } from './js/show/player.js';
 
 const params = new URLSearchParams(location.search);
@@ -33,7 +33,11 @@ const clock = new ClockSync(link.sb);
 const wake = new WakeLock();
 let mode = '';
 
-function say(t, s) { msg.innerHTML = `<div class="t">${t}</div><div class="s">${s}</div>`; }
+function say(t, s) {
+  // plain text only: the finale text comes from shared room state
+  msg.replaceChildren();
+  for (const [cls, txt] of [['t', t], ['s', s]]) { const d = document.createElement('div'); d.className = cls; d.textContent = txt; msg.appendChild(d); }
+}
 
 async function boot() {
   if (!roomCode) return say('😵', 'No room code in this link.');
@@ -49,16 +53,16 @@ function frame() {
   requestAnimationFrame(frame);
   const inp = frameInputs(link.state, clock.now());
   if (!inp.finale) {
-    document.body.style.backgroundColor = '#120a02';
+    document.body.style.backgroundColor = '#05060f';
     if (mode !== 'wait') { mode = 'wait'; say("You're in! 🎉", 'Turn brightness up, tap the screen, and hold your phone up high. The finale starts any second.'); }
     return;
   }
   const f = crowdFrame(inp.finale);
   document.body.style.backgroundColor = f.color;
-  const m = f.diya ? 'diya' : 'pulse';
+  const m = f.celebrate ? 'celebrate:' + (link.state.finaleText || '') : 'pulse';
   if (m !== mode) {
     mode = m;
-    if (f.diya) say('Happy Diwali 🪔', '');
+    if (f.celebrate) say(finaleLines(link.state.finaleText).join(' ') + ' 🎆', '');
     else msg.innerHTML = '';
   }
 }

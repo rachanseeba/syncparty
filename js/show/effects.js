@@ -2,8 +2,9 @@
 // Every effect is a pure function of show time, so all phones agree.
 import { canvasSize } from './layout.js';
 
-export const DIWALI = { gold: '#FFC300', saffron: '#FF8F00', red: '#C1121F', magenta: '#E0218A', warm: '#FFF3D6' };
-export const DIWALI_LIST = [DIWALI.gold, DIWALI.saffron, DIWALI.red, DIWALI.magenta];
+// Electric palette: neon cyan / blue / violet / magenta with white-hot flashes.
+export const ELECTRIC = { cyan: '#00E5FF', blue: '#2F6BFF', violet: '#8B3DFF', magenta: '#FF2BD6', white: '#E9FCFF', lime: '#B8FF3C' };
+export const ELECTRIC_LIST = [ELECTRIC.cyan, ELECTRIC.blue, ELECTRIC.violet, ELECTRIC.magenta];
 
 export const EFFECT_TYPES = {
   wash: 'Colour wash',
@@ -12,6 +13,7 @@ export const EFFECT_TYPES = {
   ripple: 'Ripple from centre',
   strobe: 'Strobe (big hits)',
   sparkle: 'Sparkle burst',
+  bolt: 'Lightning bolt',
 };
 
 export function mulberry32(a) {
@@ -23,7 +25,7 @@ export function mulberry32(a) {
   };
 }
 
-const colorOf = (e, i = 0) => (e.colors && e.colors.length ? e.colors[i % e.colors.length] : e.color || DIWALI.gold);
+const colorOf = (e, i = 0) => (e.colors && e.colors.length ? e.colors[i % e.colors.length] : e.color || ELECTRIC.cyan);
 
 const DRAW = {
   wash(ctx, e, u, g) {
@@ -117,6 +119,40 @@ const DRAW = {
         ctx.globalAlpha = Math.max(0, fade) * (e.level ?? 1) * (1 - u * 0.3);
         ctx.fillStyle = grad;
         ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+  },
+  // Jagged lightning across the whole grid, re-struck ~14 times a second.
+  bolt(ctx, e, u, g, t) {
+    const { w, h } = canvasSize(g);
+    const rate = e.rate || 14;
+    const tick = Math.floor(((t - e.t) * rate) / 1000);
+    const n = e.count || 1;
+    const vert = e.axis !== 'row';
+    const span = vert ? h : w, across = vert ? w : h;
+    const steps = Math.max(6, Math.round(span / (vert ? g.aspect * 0.35 : 0.35)));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let b = 0; b < n; b++) {
+      const rng = mulberry32((e.seed || 3) * 7919 + tick * 31 + b);
+      let a = across * (0.15 + 0.7 * rng());
+      const end = across * (0.15 + 0.7 * rng());
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        a += (rng() - 0.5) * across * 0.22 + (end - a) * 0.18;
+        const p = f * span;
+        pts.push(vert ? [a, p] : [p, a]);
+      }
+      const env = (1 - u) * (rng() < 0.15 ? 0.35 : 1); // flicker
+      for (const [lw, alpha, col] of [[0.9, 0.18, colorOf(e, b)], [0.32, 0.55, colorOf(e, b)], [0.1, 1, ELECTRIC.white]]) {
+        ctx.globalAlpha = env * alpha * (e.level ?? 1);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(...pts[0]);
+        for (const q of pts.slice(1)) ctx.lineTo(...q);
+        ctx.stroke();
       }
     }
   },

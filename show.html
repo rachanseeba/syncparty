@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Diwali Show Host</title>
+<title>Grid Show Host</title>
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/show.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -23,7 +23,7 @@
 <body class="page">
 <div class="wrap">
   <div class="row" style="justify-content:space-between;margin-bottom:12px">
-    <div><h1><span class="acc">Diwali Show</span> · Host</h1><div class="sub" id="roomLine">No room yet</div></div>
+    <div><h1><span class="acc">Grid Show</span> · Host</h1><div class="sub" id="roomLine">No room yet</div></div>
     <div class="row"><span class="pill" id="clockPill">clock: –</span><a class="btn" id="authorLink" href="author.html">Authoring ↗</a><a class="btn" id="simLink" href="#">Simulator ↗</a></div>
   </div>
 
@@ -79,7 +79,7 @@
         <div class="row">
           <button id="flipBtn">Flip vertical</button>
           <button id="mirrorBtn">Mirror horizontal</button>
-          <button id="styleBtn">Style: invisible</button>
+          <button id="styleBtn">Style: neon</button>
           <button id="flashBtn">Black flash on cuts</button>
           <button id="identifyBtn">Identify slots</button>
         </div>
@@ -116,9 +116,13 @@
         <div class="row">
           <label>Finale bpm <input type="number" id="finaleBpm" value="100" min="60" max="200"></label>
           <button class="primary" id="finaleBtn">Trigger finale + QR</button>
-          <button id="diyaBtn">Diya in 2 beats</button>
+          <button id="celebrateBtn">Celebrate in 2 beats</button>
           <button id="qrBtn">Show QR</button>
           <button id="finaleClearBtn">Clear finale</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label style="flex:1">Finale text <input id="finaleText" placeholder="HAPPY / NEW YEAR / 2027" style="width:100%;max-width:340px"></label>
+          <span class="sub">lines split by “/” · shown with the fireworks</span>
         </div>
         <div class="links" style="margin-top:8px">
           <div>Grid phones: <a id="gridUrl" target="_blank"></a></div>
@@ -152,14 +156,14 @@
   </div>
 </div>
 
-<div id="qrOverlay"><div class="t">Join the finale 🪔</div><div id="qrBig"></div><div class="u" id="qrUrlBig"></div><button id="qrClose">Close</button></div>
+<div id="qrOverlay"><div class="t">Join the finale ⚡</div><div id="qrBig"></div><div class="u" id="qrUrlBig"></div><button id="qrClose">Close</button></div>
 
 <script type="module">
 import { ShowLink } from './js/show/link.js';
 import { ClockSync } from './js/show/clock.js';
 import { compile, sampleShow, readabilityWarnings, segmentAt } from './js/show/timeline.js';
 import { normGrid, canvasSize } from './js/show/layout.js';
-import { renderFrame, layoutInfo } from './js/show/render.js';
+import { renderFrame, layoutInfo, finaleLines } from './js/show/render.js';
 import { frameInputs } from './js/show/player.js';
 
 const $ = (id) => document.getElementById(id);
@@ -273,12 +277,12 @@ function play(fromMs) {
   stopAudio();
   const now = clock.now();
   const startAt = Math.round(now + LEAD - fromMs);
-  const patch = { startAt, finaleAt: null, diyaAt: null, test: null, identify: false };
+  const patch = { startAt, finaleAt: null, celebrateAt: null, test: null, identify: false };
   const fin = compiled.finale;
   if (fin) {
     patch.finaleAt = startAt + fin.start_ms;
     patch.finaleBpm = fin.bpm || tl.bpm;
-    patch.diyaAt = fin.diya_after_beats != null ? patch.finaleAt + fin.diya_after_beats * (60000 / patch.finaleBpm) : null;
+    patch.celebrateAt = fin.celebrate_after_beats != null ? patch.finaleAt + fin.celebrate_after_beats * (60000 / patch.finaleBpm) : null;
   }
   link.setState(patch);
   if (audioBuf) {
@@ -295,13 +299,14 @@ function play(fromMs) {
 function stopAudio() { try { audioSrc?.stop(); } catch (e) {} audioSrc = null; }
 $('playBtn').onclick = () => play(0);
 $('playFromBtn').onclick = () => play((parseFloat($('fromSec').value) || 0) * 1000);
-$('stopBtn').onclick = () => { stopAudio(); link.setState({ startAt: null, finaleAt: null, diyaAt: null }); hideQR(); };
+$('stopBtn').onclick = () => { stopAudio(); link.setState({ startAt: null, finaleAt: null, celebrateAt: null }); hideQR(); };
 
 // ── live controls ───────────────────────────────────────────────────────
 function syncControls(s) {
   $('flipBtn').classList.toggle('on', s.flipV);
   $('mirrorBtn').classList.toggle('on', s.mirrorH);
-  $('styleBtn').textContent = 'Style: ' + s.style;
+  $('styleBtn').textContent = 'Style: ' + (s.style === 'invisible' ? 'invisible man' : 'neon stick');
+  if (document.activeElement !== $('finaleText')) $('finaleText').value = s.finaleText || '';
   $('flashBtn').classList.toggle('on', s.flashOnCut);
   $('identifyBtn').classList.toggle('on', s.identify);
   $('intensity').value = s.intensity;
@@ -317,7 +322,7 @@ $('flipBtn').onclick = toggle('flipV');
 $('mirrorBtn').onclick = toggle('mirrorH');
 $('flashBtn').onclick = toggle('flashOnCut');
 $('identifyBtn').onclick = toggle('identify');
-$('styleBtn').onclick = () => link.setState({ style: link.state.style === 'invisible' ? 'stick' : 'invisible' });
+$('styleBtn').onclick = () => link.setState({ style: link.state.style === 'invisible' ? 'neon' : 'invisible' });
 $('intensity').oninput = (e) => link.setState({ intensity: parseFloat(e.target.value) });
 document.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
   const n = parseInt(b.dataset.n);
@@ -346,17 +351,19 @@ $('gridBtn').onclick = () => {
 // ── finale ──────────────────────────────────────────────────────────────
 $('finaleBtn').onclick = () => {
   const bpm = parseInt($('finaleBpm').value) || 100;
-  link.setState({ finaleAt: Math.round(clock.now() + 400), finaleBpm: bpm, diyaAt: null, test: null });
+  link.setState({ finaleAt: Math.round(clock.now() + 400), finaleBpm: bpm, celebrateAt: null, test: null });
   showQR();
 };
-$('diyaBtn').onclick = () => {
+$('celebrateBtn').onclick = () => {
   const s = link.state, beat = 60000 / (s.finaleBpm || 100), now = clock.now();
   if (s.finaleAt == null) return alert('Trigger the finale first.');
   // land on a beat boundary, two beats from now
   const n = Math.ceil((now - s.finaleAt) / beat) + 2;
-  link.setState({ diyaAt: Math.round(s.finaleAt + n * beat) });
+  link.setState({ celebrateAt: Math.round(s.finaleAt + n * beat) });
 };
-$('finaleClearBtn').onclick = () => { link.setState({ finaleAt: null, diyaAt: null }); hideQR(); };
+$('finaleClearBtn').onclick = () => { link.setState({ finaleAt: null, celebrateAt: null }); hideQR(); };
+$('finaleText').placeholder = finaleLines('').join(' / ');
+$('finaleText').onchange = (e) => link.setState({ finaleText: e.target.value.trim() });
 let qrMade = false, qrAuto = false;
 function showQR() {
   if (!qrMade) { new QRCode($('qrBig'), { text: crowdUrl(), width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M }); qrMade = true; }
@@ -420,7 +427,7 @@ function tick(ts) {
   if (s.startAt != null && inp.t > -Infinity) {
     $('showTime').textContent = (inp.t < 0 ? '−' : '') + (Math.abs(inp.t) / 1000).toFixed(1) + ' s';
     const seg = compiled && inp.t >= 0 ? segmentAt(compiled, inp.t) : null;
-    $('segLine').textContent = inp.finale ? 'FINALE' + (inp.finale.diyaT != null ? ' · diya' : '') : seg ? seg.type + (seg.kind ? ':' + seg.kind : '') : '';
+    $('segLine').textContent = inp.finale ? 'FINALE' + (inp.finale.celebrateT != null ? ' · celebrate' : '') : seg ? seg.type + (seg.kind ? ':' + seg.kind : '') : '';
   } else { $('showTime').textContent = inp.finale ? 'finale' : 'stopped'; $('segLine').textContent = ''; }
   if (ts - lastPv < 33) return; // ~30fps preview
   lastPv = ts;
