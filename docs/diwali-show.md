@@ -26,6 +26,38 @@ invisible/stick drawing, readability maths), `effects.js` (Act 1),
 `render.js` (one frame, drawn in a single pass), `player.js`, `clock.js`,
 `link.js`, `wakelock.js`.
 
+## The Muqabala show (`shows/muqabala.json`)
+
+A ready-made timeline for *Muqabala Muqabala* (Humse Hai Muqabala, 5:24). Its
+beats and hits were detected from the track itself. The audio is not in the
+repo: load your own copy on the host page each time.
+
+| Time | Section | What the grid does |
+|---|---|---|
+| 0:00–0:16 | soft intro | slow gold/saffron breathing washes |
+| 0:16–0:22 | build | sweeps getting brighter |
+| 0:22–4:16 | song (120 bpm) | Act 1 patterns, section by section; strobe + sparkle on the big hits |
+| 4:05–4:16 | drop | washes fade out |
+| 4:16.5 | slower dance section (117.5 bpm) | black hold |
+| 4:20.6 / 4:21.5 / 4:22.1 | first hits | hat, then gloves, then shoes appear |
+| 4:22.6–4:45 | accent run | pops on every hit, hat tip, rubber legs, hat toss (4:31.3, caught 4:32.9), float slide, freeze, hat spin (4:39.4), kicks |
+| 4:45–5:02 | loud final section | Shatter & Rebuild: full grid → every phone → ripple → mirror → build back |
+| 5:02–5:10 | ending | jumps, hat toss on 5:06.5 caught on 5:07.5, pops, freeze on the last hit, bow |
+| 5:12.5 | first stop-hit | finale: grid pulses, host shows the QR |
+| 5:16.5 | last stop-hit | diya and "HAPPY DIWALI" |
+
+To use it: on the host page, **Load Muqabala show**, then **Load audio file**
+(the same track). Use **Play from** `250` to rehearse just the dance. On the
+authoring page, **Muqabala show** loads it for fine-tuning.
+
+The diya comes 4 s after the finale starts, before most of the crowd has
+scanned. Phones that join later still glow warm. If you'd rather keep the room
+pulsing until everyone has joined, delete `diya_after_beats` from the finale
+segment and press **Diya in 2 beats** by hand.
+
+Chrome decodes the AAC with the same timing as the analysis. Safari may start
+up to about 50 ms late; correct it with **Nudge**.
+
 ## How sync works
 
 - No frames are streamed. The host writes `startAt` (shared-clock ms) into

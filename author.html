@@ -27,6 +27,7 @@ kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0
       <label class="btn">Load JSON <input type="file" id="jsonFile" accept=".json" hidden></label>
       <button id="saveJson">Save JSON</button>
       <button id="sampleBtn">New from sample</button>
+      <button id="muqBtn">Muqabala show</button>
       <input id="roomCode" placeholder="ROOM" maxlength="4" style="width:70px;text-transform:uppercase">
       <button class="primary" id="sendBtn">Send to room</button>
     </div>
@@ -235,6 +236,11 @@ $('saveJson').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(tl, null, 1)], { type: 'application/json' }));
   a.download = (tl.title || 'show').replace(/\W+/g, '-').toLowerCase() + '.json'; a.click();
+};
+$('muqBtn').onclick = async () => {
+  if (tl && !confirm('Replace the current timeline with the Muqabala show?')) return;
+  try { load({ ...(await (await fetch('shows/muqabala.json')).json()), grid: tl?.grid || undefined }); }
+  catch (e) { alert('Could not load the Muqabala show: ' + e.message); }
 };
 $('sampleBtn').onclick = () => { if (confirm('Replace the current timeline with the sample show?')) load(sampleShow({ bpm: parseFloat($('bpm').value) || 100, grid: tl?.grid })); };
 $('sendBtn').onclick = async () => {
