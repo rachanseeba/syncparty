@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en" class="page-html">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Show Authoring</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/show.css">
+<style>
+.wrap{max-width:1500px}
+#lanes{width:100%;height:250px;display:block;background:#0b0a0f;border-radius:8px;cursor:crosshair}
+#preview{background:#000;border-radius:8px;display:block;margin:0 auto}
+.layout{display:grid;grid-template-columns:1fr 340px;gap:12px}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}}
+#insp label{display:flex;justify-content:space-between;margin:5px 0}
+#insp select,#insp input{max-width:180px}
+.hint{font-size:11px;color:var(--dim)}
+kbd{font-family:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+</style>
+</head>
+<body class="page">
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px">
+    <div><h1><span class="acc">Show authoring</span></h1><div class="sub" id="title">–</div></div>
+    <div class="row">
+      <label class="btn">Load audio <input type="file" id="audioFile" accept="audio/*" hidden></label>
+      <label class="btn">Load JSON <input type="file" id="jsonFile" accept=".json" hidden></label>
+      <button id="saveJson">Save JSON</button>
+      <button id="sampleBtn">New from sample</button>
+      <input id="roomCode" placeholder="ROOM" maxlength="4" style="width:70px;text-transform:uppercase">
+      <button class="primary" id="sendBtn">Send to room</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <button id="playBtn">▶ Play <kbd>Space</kbd></button>
+        <span class="mono" id="pos" style="min-width:90px">0.000 s</span>
+        <span class="hint">Tap while playing: <kbd>B</kbd> beat · <kbd>H</kbd> hit · <kbd>Del</kbd> removes the selected mark/keyframe · click lanes to seek/select · drag segment edges (snaps to marks; <kbd>Alt</kbd> = free)</span>
+      </div>
+      <div class="row">
+        <label>zoom <input type="range" id="zoom" min="20" max="600" value="80"></label>
+        <label>bpm <input type="number" id="bpm" min="40" max="240"></label>
+        <button id="fillBtn" title="Beat marks every 60/bpm s from the cursor (or first mark) to the end">Fill marks from BPM</button>
+        <button id="shiftL">marks −10ms</button><button id="shiftR">marks +10ms</button>
+        <button class="danger" id="clearMarks">Clear marks after cursor</button>
+      </div>
+    </div>
+    <canvas id="lanes" style="margin-top:8px"></canvas>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel">
+        <h2>Tools (from the cursor)</h2>
+        <div class="row">
+          <select id="addType"><option value="pattern">pattern (Act 1)</option><option value="reveal">reveal transition</option><option value="figure">figure (Act 2)</option><option value="finale">finale (Act 3)</option></select>
+          <button id="addSeg">Add segment at cursor</button>
+          <button id="autoFx">Auto-fill effects in pattern segment</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <select id="moveSel"></select>
+          <label>marks <input type="number" id="moveN" value="8" min="1" max="64"></label>
+          <button id="fillMove">Fill move</button>
+          <span class="hint">pose per mark, cycling the move</span>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label>move <select id="srMove"></select></label>
+          <label>marks/phase <input type="number" id="srPer" value="4" min="1" max="16"></label>
+          <label>ripple from <select id="srOrigin"></select></label>
+          <button class="primary" id="srBtn">Shatter &amp; Rebuild</button>
+        </div>
+        <div class="hint" style="margin-top:4px">grid → shatter to cell (unison) → ripple → mirror → build back (2x2-slot blocks → quadrants → grid) on consecutive marks. Everything stays editable.</div>
+        <div id="warns" style="margin-top:8px"></div>
+      </div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between">
+          <h2>Live preview (simulated grid)</h2>
+          <div class="row"><label>rows <input type="number" id="gRows" min="1" max="20"></label><label>cols <input type="number" id="gCols" min="1" max="20"></label>
+          <button id="pStyle">invisible</button><button id="pFlip">flip</button><button id="pMirror">mirror</button><button id="pFlash">flash on cuts</button></div>
+        </div>
+        <canvas id="preview"></canvas>
+      </div>
+    </div>
+    <div class="panel" id="insp"><h2>Inspector</h2><div class="sub">Select a segment, mark or keyframe.</div></div>
+  </div>
+</div>
+
+<script type="module">
+import { compile, sampleShow, emptyTimeline, readabilityWarnings, segmentAt, moveKeyframes, shatterRebuild, autoPatternEffects, nextMarkIndex } from './js/show/timeline.js';
+import { POSE_GROUPS, MOVES, HAT_ACTIONS, EASINGS } from './js/show/figure.js';
+import { normGrid, canvasSize, SECTION_PRESETS, RIPPLE_ORIGINS, VARIATIONS } from './js/show/layout.js';
+import { renderFrame } from './js/show/render.js';
+import { ShowLink } from './js/show/link.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.get('room')) $('roomCode').value = params.get('room').toUpperCase();
+
+let tl = null, c = null;
+let actx = null, buf = null, peaks = null, src = null, playing = false, ctxStart = 0, pos = 0;
+let view0 = 0; // ms at left edge
+let sel = null; // {kind:'seg'|'mark'|'kf', ...}
+let drag = null;
+const prev = { style: 'invisible', flip: false, mirror: false, flash: false };
+
+// ── model ───────────────────────────────────────────────────────────────
+function load(t) {
+  tl = t;
+  tl.marks = (tl.marks || []).slice().sort((a, b) => a - b);
+  tl.hits = tl.hits || [];
+  tl.segments = tl.segments || [];
+  sel = null;
+  $('bpm').value = tl.bpm;
+  const g = normGrid(tl.grid); $('gRows').value = g.rows; $('gCols').value = g.cols;
+  changed();
+}
+function changed() {
+  tl.segments.sort((a, b) => a.start_ms - b.start_ms);
+  c = compile(tl);
+  $('title').textContent = `${tl.title} · ${tl.marks.length} marks · ${tl.segments.length} segments`;
+  const w = readabilityWarnings(c);
+  $('warns').innerHTML = w.length ? w.map((x) => `<div class="warnbox">⚠ ${x.msg}</div>`).join('') : '<div class="hint ok">✓ readability OK at every scale cut</div>';
+  try { localStorage.setItem('sp_timeline', JSON.stringify(tl)); } catch (e) {}
+  inspector();
+}
+const duration = () => (buf ? buf.duration * 1000 : tl.audio?.duration_ms || Math.max(60000, ...tl.segments.map((s) => s.end_ms || s.start_ms + 20000)));
+const figSegAt = (t) => tl.segments.find((s) => s.type === 'figure' && t >= s.start_ms && t < s.end_ms);
+const patSegAt = (t) => tl.segments.find((s) => s.type === 'pattern' && t >= s.start_ms && t < s.end_ms);
+
+// ── audio ───────────────────────────────────────────────────────────────
+$('audioFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  actx = actx || new AudioContext();
+  buf = await actx.decodeAudioData(await f.arrayBuffer());
+  const ch = buf.getChannelData(0), per = Math.floor(buf.sampleRate / 200); // 5ms bins
+  peaks = new Float32Array(Math.ceil(ch.length / per));
+  for (let i = 0; i < peaks.length; i++) { let m = 0; for (let j = i * per, e2 = Math.min(ch.length, j + per); j < e2; j++) m = Math.max(m, Math.abs(ch[j])); peaks[i] = m; }
+  tl.audio = { name: f.name, duration_ms: Math.round(buf.duration * 1000) };
+  changed();
+};
+function now() { return playing ? (actx.currentTime - ctxStart) * 1000 : pos; }
+function play() {
+  if (playing) { pos = now(); try { src.stop(); } catch (e) {} playing = false; $('playBtn').textContent = '▶ Play'; return; }
+  actx = actx || new AudioContext();
+  actx.resume();
+  if (buf) { src = actx.createBufferSource(); src.buffer = buf; src.connect(actx.destination); src.start(0, pos / 1000); }
+  ctxStart = actx.currentTime - pos / 1000;
+  playing = true; $('playBtn').textContent = '❚❚ Pause';
+}
+function seek(ms) {
+  const was = playing; if (was) play();
+  pos = Math.max(0, Math.min(duration(), ms));
+  const W = lc.clientWidth; if (xOf(pos) < 0 || xOf(pos) > W) view0 = Math.max(0, pos - (W * 0.25) / pxPerMs());
+  if (was) play();
+}
+$('playBtn').onclick = play;
+
+// ── marks ───────────────────────────────────────────────────────────────
+function addMark(t, hit) {
+  t = Math.round(t);
+  if (!tl.marks.some((m) => Math.abs(m - t) < 40)) { tl.marks.push(t); tl.marks.sort((a, b) => a - b); }
+  if (hit) { const m = tl.marks.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); if (!tl.hits.includes(m)) tl.hits.push(m); }
+  changed();
+}
+$('fillBtn').onclick = () => {
+  const bpm = parseFloat($('bpm').value) || tl.bpm; tl.bpm = bpm;
+  const beat = 60000 / bpm, start = tl.marks.length && pos < 1 ? tl.marks[0] : pos;
+  tl.marks = tl.marks.filter((m) => m < start - 1);
+  for (let t = start; t < duration(); t += beat) tl.marks.push(Math.round(t));
+  changed();
+};
+$('bpm').onchange = () => { tl.bpm = parseFloat($('bpm').value) || tl.bpm; changed(); };
+const shift = (d) => { tl.marks = tl.marks.map((m) => m + d); tl.hits = tl.hits.map((m) => m + d); changed(); };
+$('shiftL').onclick = () => shift(-10); $('shiftR').onclick = () => shift(10);
+$('clearMarks').onclick = () => { tl.marks = tl.marks.filter((m) => m < pos); tl.hits = tl.hits.filter((m) => m < pos); changed(); };
+
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); play(); }
+  else if (e.key === 'b' || e.key === 'B') addMark(now(), false);
+  else if (e.key === 'h' || e.key === 'H') addMark(now(), true);
+  else if (e.key === 'Delete' || e.key === 'Backspace') deleteSel();
+});
+function deleteSel() {
+  if (!sel) return;
+  if (sel.kind === 'mark') { tl.marks = tl.marks.filter((m) => m !== sel.t); tl.hits = tl.hits.filter((m) => m !== sel.t); }
+  if (sel.kind === 'kf') sel.seg.keyframes = sel.seg.keyframes.filter((k) => k !== sel.kf);
+  if (sel.kind === 'seg') tl.segments = tl.segments.filter((s) => s !== sel.seg);
+  sel = null; changed();
+}
+
+// ── tools ───────────────────────────────────────────────────────────────
+for (const [k, m] of Object.entries(MOVES)) { $('moveSel').add(new Option(m.label, k)); $('srMove').add(new Option(m.label, k)); }
+$('srMove').value = 'muqabla_pop';
+for (const [k, v] of Object.entries(RIPPLE_ORIGINS)) $('srOrigin').add(new Option(v, k));
+function ensureFigureSeg(fromT, toT) {
+  let seg = figSegAt(fromT);
+  if (!seg) { seg = { id: 'fig' + Date.now().toString(36), type: 'figure', start_ms: Math.round(fromT), end_ms: Math.round(toT), keyframes: [] }; tl.segments.push(seg); }
+  if (seg.end_ms < toT) seg.end_ms = Math.round(toT);
+  return seg;
+}
+function placeKfs(kfs) {
+  if (!kfs.length) return alert('No beat marks after the cursor. Tap or fill marks first.');
+  const last = kfs[kfs.length - 1].t;
+  const seg = ensureFigureSeg(kfs[0].t, last + 60000 / tl.bpm);
+  const lo = kfs[0].t - 1, hi = last + 1;
+  seg.keyframes = seg.keyframes.filter((k) => k.t < lo || k.t > hi).concat(kfs);
+  changed();
+}
+$('fillMove').onclick = () => placeKfs(moveKeyframes(tl.marks, nextMarkIndex(tl.marks, pos), parseInt($('moveN').value) || 8, $('moveSel').value));
+$('srBtn').onclick = () => placeKfs(shatterRebuild(tl.marks, nextMarkIndex(tl.marks, pos), { move: $('srMove').value, perPhase: parseInt($('srPer').value) || 4, origin: $('srOrigin').value }).keyframes);
+$('addSeg').onclick = () => {
+  const i = nextMarkIndex(tl.marks, pos), beat = 60000 / tl.bpm;
+  const t0 = Math.round(tl.marks[i] ?? pos), mk = (n) => tl.marks[i + n] ?? Math.round(t0 + n * beat);
+  const type = $('addType').value, id = type + Date.now().toString(36);
+  let seg;
+  if (type === 'pattern') seg = { id, type, start_ms: t0, end_ms: mk(16), effects: [] };
+  if (type === 'figure') seg = { id, type, start_ms: t0, end_ms: mk(16), keyframes: [{ t: t0, pose: 'idle_a', scale: { mode: 'grid', variation: 'unison' } }] };
+  if (type === 'reveal') seg = { id, type: 'transition', kind: 'reveal', start_ms: t0, end_ms: mk(4), hat_ms: mk(1), gloves_ms: mk(2), shoes_ms: mk(3), pose: 'idle_a' };
+  if (type === 'finale') seg = { id, type, start_ms: t0, end_ms: null, bpm: tl.bpm, diya_after_beats: 16 };
+  tl.segments.push(seg); sel = { kind: 'seg', seg }; changed();
+};
+$('autoFx').onclick = () => {
+  const seg = sel?.kind === 'seg' && sel.seg.type === 'pattern' ? sel.seg : patSegAt(pos);
+  if (!seg) return alert('Select a pattern segment (or put the cursor in one).');
+  seg.effects = autoPatternEffects(tl.marks, tl.hits, seg.start_ms, seg.end_ms, 60000 / tl.bpm);
+  changed();
+};
+
+// ── file / room ─────────────────────────────────────────────────────────
+$('jsonFile').onchange = async (e) => { const f = e.target.files[0]; if (f) load(JSON.parse(await f.text())); };
+$('saveJson').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(tl, null, 1)], { type: 'application/json' }));
+  a.download = (tl.title || 'show').replace(/\W+/g, '-').toLowerCase() + '.json'; a.click();
+};
+$('sampleBtn').onclick = () => { if (confirm('Replace the current timeline with the sample show?')) load(sampleShow({ bpm: parseFloat($('bpm').value) || 100, grid: tl?.grid })); };
+$('sendBtn').onclick = async () => {
+  const code = $('roomCode').value.trim().toUpperCase();
+  if (code.length !== 4) return alert('Enter the 4-letter room code from the host page.');
+  try { const l = new ShowLink(); await l.openRoom(code); await l.saveTimeline(tl); $('sendBtn').textContent = 'Sent ✓'; setTimeout(() => ($('sendBtn').textContent = 'Send to room'), 1500); }
+  catch (e) { alert('Send failed: ' + e.message); }
+};
+const setGrid = () => { tl.grid = normGrid({ ...tl.grid, rows: $('gRows').value, cols: $('gCols').value }); changed(); };
+$('gRows').onchange = setGrid; $('gCols').onchange = setGrid;
+for (const k of ['flip', 'mirror', 'flash']) $('p' + k[0].toUpperCase() + k.slice(1)).onclick = (e) => { prev[k] = !prev[k]; e.target.classList.toggle('on', prev[k]); };
+$('pStyle').onclick = (e) => { prev.style = prev.style === 'invisible' ? 'stick' : 'invisible'; e.target.textContent = prev.style; };
+
+// ── inspector ───────────────────────────────────────────────────────────
+const opt = (v, l, cur) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${l}</option>`;
+function inspector() {
+  const el = $('insp');
+  if (!sel) { el.innerHTML = '<h2>Inspector</h2><div class="sub">Select a segment, mark or keyframe.</div>'; return; }
+  let h = '<h2>Inspector</h2>';
+  if (sel.kind === 'mark') {
+    h += `<div>Mark at <b class="mono">${(sel.t / 1000).toFixed(3)} s</b></div><label>Big hit <input type="checkbox" id="iHit" ${tl.hits.includes(sel.t) ? 'checked' : ''}></label><button id="iDel" class="danger">Delete mark</button>`;
+    el.innerHTML = h;
+    $('iHit').onchange = (e) => { tl.hits = e.target.checked ? [...tl.hits, sel.t] : tl.hits.filter((m) => m !== sel.t); changed(); };
+  } else if (sel.kind === 'seg') {
+    const s = sel.seg;
+    h += `<div><b>${s.type}${s.kind ? ':' + s.kind : ''}</b> <span class="mono sub">${s.id || ''}</span></div>
+      <label>start ms <input type="number" id="iStart" value="${s.start_ms}"></label>
+      <label>end ms <input type="number" id="iEnd" value="${s.end_ms ?? ''}" placeholder="open"></label>`;
+    if (s.type === 'pattern') h += `<div class="sub">${(s.effects || []).length} effects. Use “Auto-fill effects” to place washes, chases, sweeps, ripples, sparkles and strobes on the marks.</div>`;
+    if (s.type === 'transition') h += `<label>hat in ms <input type="number" id="iHat" value="${s.hat_ms ?? ''}"></label><label>gloves pop ms <input type="number" id="iGlv" value="${s.gloves_ms ?? ''}"></label><label>shoes pop ms <input type="number" id="iShoe" value="${s.shoes_ms ?? ''}"></label><button id="iSnap">Snap to next 3 marks after start</button>`;
+    if (s.type === 'figure') h += `<div class="sub">${(s.keyframes || []).length} keyframes. Click the pose lane on a mark to add one.</div>`;
+    if (s.type === 'finale') h += `<label>bpm <input type="number" id="iFb" value="${s.bpm ?? tl.bpm}"></label><label>diya after beats <input type="number" id="iDiya" value="${s.diya_after_beats ?? ''}"></label>`;
+    h += '<button id="iDel" class="danger">Delete segment</button>';
+    el.innerHTML = h;
+    const num = (id, key, allowNull) => { const x = $(id); if (x) x.onchange = () => { s[key] = x.value === '' && allowNull ? null : Math.round(parseFloat(x.value)); changed(); }; };
+    num('iStart', 'start_ms'); num('iEnd', 'end_ms', true); num('iHat', 'hat_ms', true); num('iGlv', 'gloves_ms', true); num('iShoe', 'shoes_ms', true); num('iFb', 'bpm'); num('iDiya', 'diya_after_beats', true);
+    if ($('iSnap')) $('iSnap').onclick = () => { const i = nextMarkIndex(tl.marks, s.start_ms + 1); [s.hat_ms, s.gloves_ms, s.shoes_ms] = [tl.marks[i], tl.marks[i + 1], tl.marks[i + 2]]; changed(); };
+  } else if (sel.kind === 'kf') {
+    const k = sel.kf, sc = k.scale || null;
+    const poses = Object.entries(POSE_GROUPS).map(([g, list]) => `<optgroup label="${g}">${list.map((p) => opt(p, p, k.pose)).join('')}</optgroup>`).join('');
+    const mode = sc?.mode || 'grid';
+    h += `<div>Keyframe at <b class="mono">${(k.t / 1000).toFixed(3)} s</b></div>
+      <label>pose <select id="kPose">${poses}</select></label>
+      <label>ease into it <select id="kEase">${Object.keys(EASINGS).map((e) => opt(e, e, k.ease || 'smooth')).join('')}</select></label>
+      <label>hat action <select id="kHat">${opt('', 'none', k.hat || '')}${HAT_ACTIONS.map((a) => opt(a, a, k.hat)).join('')}</select></label>
+      <div class="hint">A hat action runs from this keyframe to the next one (the catch beat).</div>
+      <label>scale cut here <input type="checkbox" id="kSc" ${sc ? 'checked' : ''}></label>`;
+    if (sc) {
+      h += `<label>mode <select id="kMode">${['grid', 'sections', 'cell'].map((m) => opt(m, m, mode)).join('')}</select></label>`;
+      if (mode === 'sections') h += `<label>preset <select id="kPre">${Object.entries(SECTION_PRESETS).map(([p, v]) => opt(p, v.label, sc.preset || '2x2')).join('')}${opt('custom', 'custom', sc.preset)}</select></label>` +
+        (sc.preset === 'custom' ? `<label>rows × cols <span><input type="number" id="kR" value="${sc.r || 2}" style="width:50px"> × <input type="number" id="kC" value="${sc.c || 2}" style="width:50px"></span></label>` : '');
+      if (mode !== 'grid') {
+        h += `<label>variation <select id="kVar">${VARIATIONS.map((v) => opt(v, v, sc.variation || 'unison')).join('')}</select></label>`;
+        if (sc.variation === 'ripple') h += `<label>ripple from <select id="kOrg">${Object.entries(RIPPLE_ORIGINS).map(([o, l]) => opt(o, l, sc.origin || 'lr')).join('')}</select></label><label>step (beats) <input type="number" id="kStep" step="0.05" value="${sc.step_beats ?? 0.25}"></label>`;
+      }
+    }
+    h += '<button id="iDel" class="danger">Delete keyframe</button>';
+    el.innerHTML = h;
+    const on = (id, fn) => { if ($(id)) $(id).onchange = (e) => { fn(e.target); changed(); }; };
+    on('kPose', (x) => (k.pose = x.value));
+    on('kEase', (x) => (k.ease = x.value === 'smooth' ? undefined : x.value));
+    on('kHat', (x) => (k.hat = x.value || undefined));
+    on('kSc', (x) => (k.scale = x.checked ? { mode: 'grid', variation: 'unison' } : undefined));
+    on('kMode', (x) => (k.scale = { mode: x.value, variation: 'unison', preset: x.value === 'sections' ? '2x2' : undefined }));
+    on('kPre', (x) => (k.scale.preset = x.value));
+    on('kR', (x) => (k.scale.r = parseInt(x.value)));
+    on('kC', (x) => (k.scale.c = parseInt(x.value)));
+    on('kVar', (x) => (k.scale.variation = x.value));
+    on('kOrg', (x) => (k.scale.origin = x.value));
+    on('kStep', (x) => (k.scale.step_beats = parseFloat(x.value)));
+  }
+  if ($('iDel')) $('iDel').onclick = deleteSel;
+}
+
+// ── lanes canvas ────────────────────────────────────────────────────────
+const lc = $('lanes'), lx = lc.getContext('2d');
+const LANES = { ruler: [0, 18], wave: [18, 70], marks: [88, 26], segs: [114, 34], poses: [148, 52], scale: [200, 50] };
+const SEGCOL = { pattern: '#8338EC', transition: '#E0218A', figure: '#FF8F00', finale: '#C1121F' };
+const pxPerMs = () => parseFloat($('zoom').value) / 1000;
+const xOf = (t) => (t - view0) * pxPerMs();
+const tOf = (x) => view0 + x / pxPerMs();
+const laneAt = (y) => Object.entries(LANES).find(([, [y0, h]]) => y >= y0 && y < y0 + h)?.[0];
+function snap(t, free) {
+  if (free || !tl.marks.length) return Math.round(t);
+  const m = tl.marks.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
+  return Math.abs(xOf(m) - xOf(t)) < 10 ? m : Math.round(t);
+}
+function drawLanes() {
+  const dpr = devicePixelRatio || 1, W = lc.clientWidth, H = lc.clientHeight;
+  if (lc.width !== W * dpr) { lc.width = W * dpr; lc.height = H * dpr; }
+  lx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lx.fillStyle = '#0b0a0f'; lx.fillRect(0, 0, W, H);
+  const t0 = view0, t1 = tOf(W);
+  lx.font = '10px Outfit, sans-serif';
+  for (const [name, [y, h]] of Object.entries(LANES)) { lx.fillStyle = 'rgba(255,255,255,.025)'; if (name !== 'ruler') lx.fillRect(0, y, W, h - 1); }
+  // ruler
+  const step = pxPerMs() > 0.3 ? 1000 : pxPerMs() > 0.08 ? 5000 : 10000;
+  lx.fillStyle = '#777';
+  for (let t = Math.floor(t0 / step) * step; t < t1; t += step) { const x = xOf(t); lx.fillRect(x, 0, 1, 6); lx.fillText((t / 1000) + 's', x + 2, 14); }
+  // waveform
+  const [wy, wh] = LANES.wave;
+  if (peaks) {
+    lx.fillStyle = '#5a4a2a';
+    for (let x = 0; x < W; x++) {
+      const a = Math.floor(tOf(x) / 5), b = Math.max(a + 1, Math.floor(tOf(x + 1) / 5));
+      let m = 0; for (let i = a; i < b && i < peaks.length; i++) if (i >= 0) m = Math.max(m, peaks[i]);
+      lx.fillRect(x, wy + wh / 2 - (m * wh) / 2, 1, Math.max(1, m * wh));
+    }
+  } else { lx.fillStyle = '#444'; lx.fillText('Load the pre-edited audio file to see the waveform', 8, wy + wh / 2); }
+  // marks
+  const [my, mh] = LANES.marks;
+  const hits = new Set(tl.hits);
+  for (const m of tl.marks) {
+    if (m < t0 - 100 || m > t1) continue;
+    const x = xOf(m), big = hits.has(m);
+    lx.fillStyle = sel?.kind === 'mark' && sel.t === m ? '#fff' : big ? '#FF4D4D' : '#FFC300';
+    lx.fillRect(x - (big ? 1 : 0.5), my + (big ? 2 : 8), big ? 2 : 1, mh - (big ? 4 : 12));
+    lx.globalAlpha = 0.12; lx.fillRect(x, wy, 1, wh); lx.globalAlpha = 1;
+  }
+  // segments
+  const [sy, sh] = LANES.segs;
+  for (const s of tl.segments) {
+    const x0 = xOf(s.start_ms), x1 = xOf(s.end_ms ?? duration());
+    if (x1 < 0 || x0 > W) continue;
+    lx.fillStyle = SEGCOL[s.type] || '#555'; lx.globalAlpha = sel?.seg === s && sel.kind === 'seg' ? 0.9 : 0.55;
+    lx.fillRect(x0, sy + 2, Math.max(2, x1 - x0), sh - 4); lx.globalAlpha = 1;
+    lx.fillStyle = '#fff'; lx.fillRect(x0, sy + 2, 2, sh - 4); lx.fillRect(x1 - 2, sy + 2, 2, sh - 4);
+    lx.fillText(s.type + (s.kind ? ':' + s.kind : ''), Math.max(x0, 0) + 5, sy + sh / 2 + 3);
+  }
+  // keyframes: poses + scale
+  const [py, ph] = LANES.poses, [cy, ch] = LANES.scale;
+  for (const s of c.segments.filter((s) => s.type === 'figure')) {
+    for (const k of s.kfs) {
+      if (k.t < t0 - 2000 || k.t > t1) continue;
+      const x = xOf(k.t), isSel = sel?.kind === 'kf' && sel.kf.t === k.t && sel.seg.id === s.id;
+      lx.fillStyle = isSel ? '#fff' : '#FFB627';
+      lx.fillRect(x, py + 3, 2, ph - 6);
+      lx.save(); lx.translate(x + 4, py + ph - 6); lx.rotate(-Math.PI / 2.6); lx.fillText(k.pose + (k.hat ? ' 🎩' + k.hat : ''), 0, 0); lx.restore();
+      if (k.scale) {
+        lx.fillStyle = k.scale.mode === 'grid' ? '#06D6A0' : k.scale.mode === 'cell' ? '#E0218A' : '#3A86FF';
+        lx.fillRect(x, cy + 3, 2, ch - 6);
+        lx.fillText(`${k.scale.mode}${k.scale.preset ? ' ' + k.scale.preset : ''}`, x + 4, cy + 18);
+        lx.fillStyle = '#aaa'; lx.fillText(k.scale.variation || 'unison', x + 4, cy + 32);
+      }
+    }
+  }
+  for (const [name, [y]] of Object.entries(LANES)) if (name !== 'ruler') { lx.fillStyle = '#666'; lx.fillText(name, W - 44, y + 11); }
+  // cursor
+  lx.fillStyle = '#fff'; lx.fillRect(xOf(now()), 0, 1, H);
+}
+lc.addEventListener('wheel', (e) => { e.preventDefault(); view0 = Math.max(0, view0 + (e.deltaX || e.deltaY) / pxPerMs()); }, { passive: false });
+lc.addEventListener('mousedown', (e) => {
+  const r = lc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = tOf(x), lane = laneAt(y);
+  if (lane === 'ruler' || lane === 'wave') { seek(t); return; }
+  if (lane === 'marks') {
+    const m = tl.marks.find((m) => Math.abs(xOf(m) - x) < 5);
+    sel = m != null ? { kind: 'mark', t: m } : null;
+    if (e.detail === 2 && m == null) addMark(t, false); else changed();
+    return;
+  }
+  if (lane === 'segs') {
+    for (const s of tl.segments) for (const edge of ['start_ms', 'end_ms']) {
+      if (s[edge] != null && Math.abs(xOf(s[edge]) - x) < 6) {
+        const linked = tl.segments.find((o) => o !== s && o[edge === 'start_ms' ? 'end_ms' : 'start_ms'] === s[edge]);
+        drag = { s, edge, linked, linkedEdge: edge === 'start_ms' ? 'end_ms' : 'start_ms' };
+        return;
+      }
+    }
+    const s = tl.segments.find((s) => t >= s.start_ms && t < (s.end_ms ?? Infinity));
+    sel = s ? { kind: 'seg', seg: s } : null; changed(); return;
+  }
+  if (lane === 'poses' || lane === 'scale') {
+    const seg = figSegAt(t);
+    if (!seg) { sel = null; changed(); return; }
+    let kf = seg.keyframes.find((k) => Math.abs(xOf(k.t) - x) < 6);
+    if (!kf && lane === 'poses') {
+      const m = tl.marks.find((m) => Math.abs(xOf(m) - x) < 6);
+      if (m != null) { kf = { t: m, pose: 'idle_a' }; seg.keyframes.push(kf); }
+    }
+    sel = kf ? { kind: 'kf', seg, kf } : null; changed();
+  }
+});
+addEventListener('mousemove', (e) => {
+  if (!drag) return;
+  const r = lc.getBoundingClientRect(), t = snap(tOf(e.clientX - r.left), e.altKey);
+  drag.s[drag.edge] = t;
+  if (drag.linked) drag.linked[drag.linkedEdge] = t;
+});
+addEventListener('mouseup', () => { if (drag) { drag = null; changed(); } });
+
+// ── preview ─────────────────────────────────────────────────────────────
+const pv = $('preview'), px = pv.getContext('2d', { alpha: false });
+function drawPreview() {
+  const g = c.grid, { w, h } = canvasSize(g), dpr = devicePixelRatio || 1;
+  const H = 360, W = (H * w) / h;
+  if (pv.width !== Math.round(W * dpr)) { pv.width = Math.round(W * dpr); pv.height = Math.round(H * dpr); pv.style.width = W + 'px'; pv.style.height = H + 'px'; }
+  renderFrame(px, { c, t: now(), opts: { style: prev.style, intensity: 1, flashOnCut: prev.flash }, view: { rect: { x: 0, y: 0, w, h }, pxW: pv.width, pxH: pv.height, flipV: prev.flip, mirrorH: prev.mirror } });
+  px.setTransform(1, 0, 0, 1, 0, 0); px.fillStyle = '#1b1b22';
+  const bw = Math.max(1, (pv.width / g.cols) * 0.04);
+  for (let k = 1; k < g.cols; k++) px.fillRect((k * pv.width) / g.cols - bw / 2, 0, bw, pv.height);
+  for (let k = 1; k < g.rows; k++) px.fillRect(0, (k * pv.height) / g.rows - bw / 2, pv.width, bw);
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  const t = now();
+  if (playing && t > duration()) play();
+  if (playing) { const W = lc.clientWidth; if (xOf(t) > W * 0.85 || xOf(t) < 0) view0 = Math.max(0, t - (W * 0.15) / pxPerMs()); }
+  $('pos').textContent = (t / 1000).toFixed(3) + ' s';
+  drawLanes();
+  drawPreview();
+}
+
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('sp_timeline') || 'null'); } catch (e) {}
+load(saved || emptyTimeline());
+window.__author = { get tl() { return tl; }, seek, load };
+loop();
+</script>
+</body>
+</html>

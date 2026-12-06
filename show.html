@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en" class="page-html">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diwali Show Host</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/show.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+#preview{width:100%;background:#000;border-radius:8px;display:block}
+#qrOverlay{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+#qrOverlay.show{display:flex}
+#qrBig{background:#fff;padding:18px;border-radius:16px}
+#qrOverlay .t{font-size:clamp(28px,5vw,64px);font-weight:900;color:var(--gold)}
+#qrOverlay .u{font-size:clamp(14px,2vw,22px);color:var(--dim)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.kv span:nth-child(odd){color:var(--dim)}
+#showTime{font-size:28px;font-weight:800}
+.links a{color:var(--gold);font-size:12px;word-break:break-all}
+</style>
+</head>
+<body class="page">
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <div><h1><span class="acc">Diwali Show</span> · Host</h1><div class="sub" id="roomLine">No room yet</div></div>
+    <div class="row"><span class="pill" id="clockPill">clock: –</span><a class="btn" id="authorLink" href="author.html">Authoring ↗</a><a class="btn" id="simLink" href="#">Simulator ↗</a></div>
+  </div>
+
+  <div class="panel" id="noRoom" style="display:none">
+    <h2>Start</h2>
+    <div class="row"><button class="primary" id="createBtn">Create show room</button><span class="sub">or open <span class="mono">show.html?room=CODE</span></span></div>
+  </div>
+
+  <div id="main" style="display:none">
+  <div class="cols">
+    <div>
+      <div class="panel">
+        <h2>Transport</h2>
+        <div class="row" style="justify-content:space-between">
+          <div id="showTime">stopped</div>
+          <div class="sub" id="segLine"></div>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="primary" id="playBtn">▶ Play from start</button>
+          <label>from <input type="number" id="fromSec" value="0" step="1" min="0"> s</label>
+          <button id="playFromBtn">▶ Play from</button>
+          <button class="danger" id="stopBtn">■ Stop</button>
+        </div>
+        <div class="sub" id="audioLine" style="margin-top:8px">No audio loaded.</div>
+      </div>
+
+      <div class="panel">
+        <h2>Preview (whole grid, bezels drawn)</h2>
+        <canvas id="preview"></canvas>
+      </div>
+
+      <div class="panel">
+        <h2>Timeline &amp; audio</h2>
+        <div class="row">
+          <button id="loadLocalBtn">Load from Authoring (this browser)</button>
+          <label class="btn">Load JSON <input type="file" id="tlFile" accept=".json,application/json" hidden></label>
+          <button id="sampleBtn">Generate sample show</button>
+          <label>bpm <input type="number" id="sampleBpm" value="100" min="60" max="200"></label>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <label class="btn">Load audio file <input type="file" id="audioFile" accept="audio/*" hidden></label>
+          <button id="clickBtn">Use click track from marks</button>
+        </div>
+        <div class="kv" style="margin-top:10px" id="tlInfo"></div>
+        <div id="tlWarn"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <h2>Live controls (all grid phones)</h2>
+        <div class="row">
+          <button id="flipBtn">Flip vertical</button>
+          <button id="mirrorBtn">Mirror horizontal</button>
+          <button id="styleBtn">Style: invisible</button>
+          <button id="flashBtn">Black flash on cuts</button>
+          <button id="identifyBtn">Identify slots</button>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label>Intensity cap <input type="range" id="intensity" min="0.3" max="1" step="0.05"> <span id="intensityV" class="mono"></span></label>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <label>Nudge</label>
+          <button data-n="-10">−10</button><button data-n="-1">−1</button>
+          <span class="mono" id="nudgeV" style="min-width:64px;text-align:center">0 ms</span>
+          <button data-n="1">+1</button><button data-n="10">+10</button>
+          <button data-n="0">reset</button>
+        </div>
+        <div class="sub" id="latencyHint" style="margin-top:4px"></div>
+        <div class="row" style="margin-top:10px">
+          <label>Test screen</label>
+          <select id="testScale">
+            <option value="grid">readability: grid</option>
+            <option value="2x2">readability: 2x2 quadrants</option>
+            <option value="1x3">readability: 1x3</option>
+            <option value="2x3">readability: 2x3</option>
+            <option value="blocks2">readability: 2x2-slot blocks</option>
+            <option value="cell">readability: cell</option>
+          </select>
+          <button id="readTestBtn">Readability test</button>
+          <button id="syncTestBtn">Sync flash test</button>
+          <button id="testOffBtn">Test off</button>
+        </div>
+        <div class="sub" id="readInfo" style="margin-top:6px"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Act 3 finale</h2>
+        <div class="row">
+          <label>Finale bpm <input type="number" id="finaleBpm" value="100" min="60" max="200"></label>
+          <button class="primary" id="finaleBtn">Trigger finale + QR</button>
+          <button id="diyaBtn">Diya in 2 beats</button>
+          <button id="qrBtn">Show QR</button>
+          <button id="finaleClearBtn">Clear finale</button>
+        </div>
+        <div class="links" style="margin-top:8px">
+          <div>Grid phones: <a id="gridUrl" target="_blank"></a></div>
+          <div>Finale crowd: <a id="crowdUrl" target="_blank"></a></div>
+        </div>
+        <div class="row" style="margin-top:8px"><div id="qrSmall" style="background:#fff;padding:6px;border-radius:6px"></div><span class="sub">Grid join QR (for setup)</span></div>
+      </div>
+
+      <div class="panel">
+        <h2>Grid</h2>
+        <div class="row">
+          <label>rows <input type="number" id="gRows" min="1" max="20"></label>
+          <label>cols <input type="number" id="gCols" min="1" max="20"></label>
+          <label>slot aspect (h/w) <input type="number" id="gAspect" min="1" max="3" step="0.05"></label>
+          <button id="gridBtn">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between"><h2>Slots &amp; sync health</h2><span class="sub" id="slotSummary"></span></div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Metric: did the demo turn watchers into participants?</h2>
+    <div class="row" id="metricLine" style="font-size:15px;margin-bottom:8px"></div>
+    <div style="overflow:auto;max-height:340px"><table id="joinTable"></table></div>
+  </div>
+  </div>
+</div>
+
+<div id="qrOverlay"><div class="t">Join the finale 🪔</div><div id="qrBig"></div><div class="u" id="qrUrlBig"></div><button id="qrClose">Close</button></div>
+
+<script type="module">
+import { ShowLink } from './js/show/link.js';
+import { ClockSync } from './js/show/clock.js';
+import { compile, sampleShow, readabilityWarnings, segmentAt } from './js/show/timeline.js';
+import { normGrid, canvasSize } from './js/show/layout.js';
+import { renderFrame, layoutInfo } from './js/show/render.js';
+import { frameInputs } from './js/show/player.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const roomCode = (params.get('room') || '').toUpperCase();
+const link = new ShowLink();
+const clock = new ClockSync(link.sb);
+const LEAD = 3000; // ms between pressing play and show time 0
+
+let tl = null, compiled = null;
+let actx = null, audioBuf = null, audioSrc = null, audioName = '';
+let joins = [];
+
+const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+const gridUrl = () => `${base}grid.html?room=${link.room.code}`;
+const crowdUrl = () => `${base}finale.html?room=${link.room.code}`;
+
+// ── boot ────────────────────────────────────────────────────────────────
+async function boot() {
+  if (!roomCode) { $('noRoom').style.display = 'block'; return; }
+  try { await link.openRoom(roomCode); } catch (e) { $('roomLine').textContent = 'Room ' + roomCode + ' not found.'; $('noRoom').style.display = 'block'; return; }
+  $('main').style.display = 'block';
+  $('roomLine').innerHTML = `Room <b class="mono" style="font-size:18px;letter-spacing:4px">${link.room.code}</b>`;
+  $('simLink').href = `sim.html?room=${link.room.code}`;
+  $('authorLink').href = `author.html?room=${link.room.code}`;
+  $('gridUrl').textContent = $('gridUrl').href = gridUrl();
+  $('crowdUrl').textContent = $('crowdUrl').href = crowdUrl();
+  new QRCode($('qrSmall'), { text: gridUrl(), width: 96, height: 96, correctLevel: QRCode.CorrectLevel.M });
+  link.onState = syncControls;
+  syncControls(link.state);
+  clock.start().then(() => { $('clockPill').textContent = `clock: ±${clock.stats().rtt / 2 | 0}ms`; });
+  await link.subscribe();
+  const saved = await link.fetchTimeline();
+  if (saved) setTimeline(saved, false);
+  pollJoins();
+  setInterval(pollJoins, 3000);
+  requestAnimationFrame(tick);
+}
+
+$('createBtn').onclick = async () => {
+  $('createBtn').disabled = true;
+  try { const code = await link.createRoom(); location.search = '?room=' + code; }
+  catch (e) { alert(e.message); $('createBtn').disabled = false; }
+};
+
+// ── timeline ────────────────────────────────────────────────────────────
+async function setTimeline(t, upload = true) {
+  tl = t;
+  compiled = compile(tl);
+  const g = compiled.grid;
+  const dur = Math.max(...compiled.segments.map((s) => s.end_ms ?? s.start_ms)) / 1000;
+  $('tlInfo').innerHTML = `<span>Title</span><span>${tl.title || '–'}</span><span>Grid</span><span>${g.rows} × ${g.cols} (${g.rows * g.cols} phones)</span><span>BPM / marks</span><span>${tl.bpm} / ${(tl.marks || []).length}</span><span>Segments</span><span>${compiled.segments.map((s) => s.type + (s.kind ? ':' + s.kind : '')).join(' → ')}</span><span>Length</span><span>${dur.toFixed(1)} s + finale</span>`;
+  const w = readabilityWarnings(compiled);
+  $('tlWarn').innerHTML = w.map((x) => `<div class="warnbox">⚠ ${x.msg}</div>`).join('');
+  if (compiled.finale?.bpm) $('finaleBpm').value = compiled.finale.bpm;
+  if (upload) await link.saveTimeline(tl);
+  updateReadInfo();
+}
+
+$('loadLocalBtn').onclick = () => {
+  const raw = localStorage.getItem('sp_timeline');
+  if (!raw) return alert('Nothing saved from the Authoring page in this browser yet.');
+  setTimeline(JSON.parse(raw));
+};
+$('tlFile').onchange = async (e) => { const f = e.target.files[0]; if (f) setTimeline(JSON.parse(await f.text())); };
+$('sampleBtn').onclick = () => setTimeline(sampleShow({ bpm: parseInt($('sampleBpm').value) || 100, grid: link.state.grid }));
+
+// ── audio ───────────────────────────────────────────────────────────────
+function ensureCtx() {
+  if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+  return actx;
+}
+$('audioFile').onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  audioBuf = await ensureCtx().decodeAudioData(await f.arrayBuffer());
+  audioName = f.name;
+  audioLine();
+};
+// Synthesized click track at the timeline's marks (louder on hits) for tests.
+$('clickBtn').onclick = () => {
+  if (!tl) return alert('Load a timeline first.');
+  const ctx = ensureCtx(), sr = ctx.sampleRate;
+  const dur = ((tl.audio?.duration_ms) || (Math.max(...tl.marks) + 3000)) / 1000;
+  const buf = ctx.createBuffer(1, Math.ceil(dur * sr), sr), d = buf.getChannelData(0);
+  const hits = new Set(tl.hits || []);
+  for (const m of tl.marks) {
+    const i0 = Math.round((m / 1000) * sr), hit = hits.has(m);
+    const f = hit ? 1800 : 1000, len = Math.round(sr * (hit ? 0.06 : 0.03));
+    for (let i = 0; i < len && i0 + i < d.length; i++) d[i0 + i] += Math.sin((2 * Math.PI * f * i) / sr) * Math.exp(-i / (len / 4)) * (hit ? 0.9 : 0.5);
+  }
+  audioBuf = buf; audioName = 'click track (' + tl.marks.length + ' marks)';
+  audioLine();
+};
+function audioLine() {
+  const ctx = ensureCtx();
+  const lat = Math.round(((ctx.outputLatency || 0) + (ctx.baseLatency || 0)) * 1000);
+  $('audioLine').textContent = `Audio: ${audioName} (${audioBuf.duration.toFixed(1)} s)`;
+  $('latencyHint').textContent = lat ? `This browser reports ~${lat} ms audio output latency; Bluetooth speakers add more. Nudge until the hits line up by eye.` : '';
+}
+
+// ── transport ───────────────────────────────────────────────────────────
+function play(fromMs) {
+  if (!compiled) return alert('Load a timeline first.');
+  stopAudio();
+  const now = clock.now();
+  const startAt = Math.round(now + LEAD - fromMs);
+  const patch = { startAt, finaleAt: null, diyaAt: null, test: null, identify: false };
+  const fin = compiled.finale;
+  if (fin) {
+    patch.finaleAt = startAt + fin.start_ms;
+    patch.finaleBpm = fin.bpm || tl.bpm;
+    patch.diyaAt = fin.diya_after_beats != null ? patch.finaleAt + fin.diya_after_beats * (60000 / patch.finaleBpm) : null;
+  }
+  link.setState(patch);
+  if (audioBuf) {
+    const ctx = ensureCtx();
+    ctx.resume();
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(ctx.destination);
+    const delay = (startAt + fromMs - clock.now()) / 1000;
+    src.start(ctx.currentTime + Math.max(0, delay), fromMs / 1000);
+    audioSrc = src;
+  }
+}
+function stopAudio() { try { audioSrc?.stop(); } catch (e) {} audioSrc = null; }
+$('playBtn').onclick = () => play(0);
+$('playFromBtn').onclick = () => play((parseFloat($('fromSec').value) || 0) * 1000);
+$('stopBtn').onclick = () => { stopAudio(); link.setState({ startAt: null, finaleAt: null, diyaAt: null }); hideQR(); };
+
+// ── live controls ───────────────────────────────────────────────────────
+function syncControls(s) {
+  $('flipBtn').classList.toggle('on', s.flipV);
+  $('mirrorBtn').classList.toggle('on', s.mirrorH);
+  $('styleBtn').textContent = 'Style: ' + s.style;
+  $('flashBtn').classList.toggle('on', s.flashOnCut);
+  $('identifyBtn').classList.toggle('on', s.identify);
+  $('intensity').value = s.intensity;
+  $('intensityV').textContent = Math.round(s.intensity * 100) + '%';
+  $('nudgeV').textContent = (s.nudge > 0 ? '+' : '') + s.nudge + ' ms';
+  $('readTestBtn').classList.toggle('on', s.test?.kind === 'readability');
+  $('syncTestBtn').classList.toggle('on', s.test?.kind === 'sync');
+  const g = normGrid(s.grid);
+  $('gRows').value = g.rows; $('gCols').value = g.cols; $('gAspect').value = g.aspect;
+}
+const toggle = (k) => () => link.setState({ [k]: !link.state[k] });
+$('flipBtn').onclick = toggle('flipV');
+$('mirrorBtn').onclick = toggle('mirrorH');
+$('flashBtn').onclick = toggle('flashOnCut');
+$('identifyBtn').onclick = toggle('identify');
+$('styleBtn').onclick = () => link.setState({ style: link.state.style === 'invisible' ? 'stick' : 'invisible' });
+$('intensity').oninput = (e) => link.setState({ intensity: parseFloat(e.target.value) });
+document.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => {
+  const n = parseInt(b.dataset.n);
+  link.setState({ nudge: n === 0 ? 0 : link.state.nudge + n });
+}));
+function testScale() {
+  const v = $('testScale').value;
+  if (v === 'grid' || v === 'cell') return { mode: v };
+  return { mode: 'sections', preset: v };
+}
+function updateReadInfo() {
+  const c = compiled || compile({ grid: link.state.grid, segments: [] });
+  const i = layoutInfo(c, testScale());
+  $('readInfo').textContent = `${i.figures} figure(s) · hat ${i.hatSlots.toFixed(2)} slots · glove ${i.gloveSlots.toFixed(2)} · shoe ${i.shoeSlots.toFixed(2)} · part scale ×${i.partScale.toFixed(2)}`;
+}
+$('testScale').onchange = () => { updateReadInfo(); if (link.state.test?.kind === 'readability') link.setState({ test: { kind: 'readability', scale: testScale() } }); };
+$('readTestBtn').onclick = () => link.setState({ test: { kind: 'readability', scale: testScale() } });
+$('syncTestBtn').onclick = () => link.setState({ test: { kind: 'sync' } });
+$('testOffBtn').onclick = () => link.setState({ test: null });
+$('gridBtn').onclick = () => {
+  const grid = normGrid({ rows: $('gRows').value, cols: $('gCols').value, aspect: $('gAspect').value });
+  link.setState({ grid });
+  if (tl) setTimeline({ ...tl, grid });
+};
+
+// ── finale ──────────────────────────────────────────────────────────────
+$('finaleBtn').onclick = () => {
+  const bpm = parseInt($('finaleBpm').value) || 100;
+  link.setState({ finaleAt: Math.round(clock.now() + 400), finaleBpm: bpm, diyaAt: null, test: null });
+  showQR();
+};
+$('diyaBtn').onclick = () => {
+  const s = link.state, beat = 60000 / (s.finaleBpm || 100), now = clock.now();
+  if (s.finaleAt == null) return alert('Trigger the finale first.');
+  // land on a beat boundary, two beats from now
+  const n = Math.ceil((now - s.finaleAt) / beat) + 2;
+  link.setState({ diyaAt: Math.round(s.finaleAt + n * beat) });
+};
+$('finaleClearBtn').onclick = () => { link.setState({ finaleAt: null, diyaAt: null }); hideQR(); };
+let qrMade = false, qrAuto = false;
+function showQR() {
+  if (!qrMade) { new QRCode($('qrBig'), { text: crowdUrl(), width: 360, height: 360, correctLevel: QRCode.CorrectLevel.M }); qrMade = true; }
+  $('qrUrlBig').textContent = crowdUrl().replace(/^https?:\/\//, '');
+  $('qrOverlay').classList.add('show');
+}
+function hideQR() { $('qrOverlay').classList.remove('show'); }
+$('qrBtn').onclick = showQR;
+$('qrClose').onclick = hideQR;
+
+// ── dashboard ───────────────────────────────────────────────────────────
+async function pollJoins() {
+  try { joins = await link.listJoins(); } catch (e) { return; }
+  renderSlots();
+  renderMetric(await link.metrics());
+}
+function renderSlots() {
+  const g = normGrid(link.state.grid), n = g.rows * g.cols, now = Date.now();
+  const bySlot = new Map();
+  for (const j of joins.filter((j) => j.role === 'grid' && j.slot)) {
+    if (!bySlot.has(j.slot)) bySlot.set(j.slot, []);
+    bySlot.get(j.slot).push(j);
+  }
+  const el = $('slots');
+  el.style.gridTemplateColumns = `repeat(${g.cols},1fr)`;
+  let filled = 0, stale = 0, offs = [];
+  el.innerHTML = '';
+  for (let s = 1; s <= n; s++) {
+    const list = (bySlot.get(s) || []).filter((j) => now - Date.parse(j.last_seen) < 60000);
+    const live = list.filter((j) => now - Date.parse(j.last_seen) < 15000);
+    const d = document.createElement('div');
+    let cls = 'slot';
+    const j = live[0] || list[0];
+    if (live.length > 1) cls += ' dup';
+    else if (live.length) { cls += ' filled'; filled++; }
+    else if (list.length) { cls += ' stale'; stale++; }
+    d.className = cls;
+    if (j) {
+      if (j.clock_offset_ms != null) offs.push(j.clock_offset_ms);
+      d.innerHTML = `<b>${s}</b>off ${j.clock_offset_ms != null ? Math.round(j.clock_offset_ms) : '–'}<br>rtt ${j.rtt_ms != null ? Math.round(j.rtt_ms) : '–'}<br>${j.battery != null ? '🔋' + Math.round(j.battery) + '% ' : ''}${j.wake_lock === 'on' ? '☀' : j.wake_lock === 'sim' ? '' : '⚠'}${live.length > 1 ? '<br>DUP×' + live.length : ''}`;
+    } else d.innerHTML = `<b>${s}</b><span class="sub">empty</span>`;
+    el.appendChild(d);
+  }
+  $('slotSummary').textContent = `${filled}/${n} live · ${stale} stale · ${n - filled - stale} empty (empty slots render black; the show continues)`;
+}
+function renderMetric(m) {
+  const g = m?.grid_devices ?? 0, c = m?.crowd_devices ?? 0;
+  $('metricLine').innerHTML = `<span class="pill">grid devices: <b>${g}</b></span><span class="pill">finale crowd devices: <b>${c}</b></span><span class="pill">crowd per grid phone: <b>${m?.crowd_per_grid ?? '–'}</b></span>`;
+  const rows = joins.map((j) => `<tr><td>${j.role}</td><td class="mono">${j.device_id}</td><td>${j.slot ?? ''}</td><td>${new Date(j.joined_at).toLocaleTimeString()}</td><td>${j.clock_offset_ms != null ? Math.round(j.clock_offset_ms) : ''}</td><td>${j.rtt_ms != null ? Math.round(j.rtt_ms) : ''}</td><td>${j.wake_lock ?? ''}</td></tr>`).join('');
+  $('joinTable').innerHTML = `<tr><th>role</th><th>device</th><th>slot</th><th>joined</th><th>offset ms</th><th>rtt ms</th><th>wake</th></tr>${rows}`;
+}
+
+// ── preview + readouts ──────────────────────────────────────────────────
+const pv = $('preview'), pctx = pv.getContext('2d', { alpha: false });
+let lastPv = 0;
+function tick(ts) {
+  requestAnimationFrame(tick);
+  const s = link.state, now = clock.now(), inp = frameInputs(s, now);
+  if (inp.finale && !qrAuto) { qrAuto = true; showQR(); }
+  if (!inp.finale) qrAuto = false;
+  if (s.startAt != null && inp.t > -Infinity) {
+    $('showTime').textContent = (inp.t < 0 ? '−' : '') + (Math.abs(inp.t) / 1000).toFixed(1) + ' s';
+    const seg = compiled && inp.t >= 0 ? segmentAt(compiled, inp.t) : null;
+    $('segLine').textContent = inp.finale ? 'FINALE' + (inp.finale.diyaT != null ? ' · diya' : '') : seg ? seg.type + (seg.kind ? ':' + seg.kind : '') : '';
+  } else { $('showTime').textContent = inp.finale ? 'finale' : 'stopped'; $('segLine').textContent = ''; }
+  if (ts - lastPv < 33) return; // ~30fps preview
+  lastPv = ts;
+  const g = normGrid(compiled?.grid || s.grid), { w, h } = canvasSize(g);
+  const cw = pv.clientWidth * (window.devicePixelRatio || 1);
+  const ch = Math.min(cw * (h / w), 520 * (window.devicePixelRatio || 1));
+  const pw = ch * (w / h);
+  if (pv.width !== Math.round(pw) || pv.height !== Math.round(ch)) { pv.width = Math.round(pw); pv.height = Math.round(ch); pv.style.width = pv.width / (window.devicePixelRatio || 1) + 'px'; }
+  renderFrame(pctx, { c: compiled || compile({ grid: g, segments: [] }), t: inp.t, finale: inp.finale, test: inp.test, opts: inp.opts, view: { rect: { x: 0, y: 0, w, h }, pxW: pv.width, pxH: pv.height, flipV: s.flipV, mirrorH: s.mirrorH } });
+  drawBezels(pctx, g, pv.width, pv.height);
+}
+function drawBezels(ctx, g, W, H) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#1b1b22';
+  const bw = Math.max(1, W / g.cols * 0.04);
+  for (let c = 1; c < g.cols; c++) ctx.fillRect((c * W) / g.cols - bw / 2, 0, bw, H);
+  for (let r = 1; r < g.rows; r++) ctx.fillRect(0, (r * H) / g.rows - bw / 2, W, bw);
+}
+
+boot();
+</script>
+</body>
+</html>

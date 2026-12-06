@@ -1,0 +1,36 @@
+/* Shared styles for the Diwali show pages (grid / show host / author / sim / finale) */
+:root{--bg:#07060a;--panel:#14111b;--line:rgba(255,255,255,.09);--text:#f4ecdf;--dim:#9a907f;--gold:#FFC300;--saffron:#FF8F00;--red:#C1121F;--magenta:#E0218A;--ok:#06D6A0;--warn:#FFB627;--bad:#FF4D4D}
+.page{position:static;overflow:auto;height:auto;min-height:100%;background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;user-select:text;-webkit-user-select:text}
+html.page-html{position:static;overflow:auto;height:auto}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:22px;font-weight:800;letter-spacing:1px;margin-bottom:4px}
+h1 .acc{background:linear-gradient(90deg,var(--gold),var(--saffron),var(--magenta));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+h2{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--dim);margin:0 0 8px;font-weight:600}
+.sub{color:var(--dim);font-size:13px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+button,.btn{font-family:inherit;font-size:13px;font-weight:600;color:var(--text);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:36px}
+button:hover{background:rgba(255,255,255,.1)}
+button.on{background:rgba(255,195,0,.18);border-color:rgba(255,195,0,.6);color:#fff}
+button.primary{background:linear-gradient(135deg,rgba(255,143,0,.35),rgba(224,33,138,.25));border-color:rgba(255,143,0,.6)}
+button.danger{border-color:rgba(255,77,77,.5);color:#ffb3b3}
+button:disabled{opacity:.4;cursor:default}
+input,select{font-family:inherit;font-size:13px;color:var(--text);background:#0d0b12;border:1px solid var(--line);border-radius:8px;padding:7px 9px;min-height:36px}
+input[type=number]{width:72px}
+input[type=range]{min-height:auto;padding:0}
+label{font-size:12px;color:var(--dim);display:inline-flex;gap:6px;align-items:center}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--dim);font-weight:600}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid var(--line)}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.warnbox{border:1px solid rgba(255,182,39,.5);background:rgba(255,182,39,.08);border-radius:8px;padding:8px 10px;font-size:12px;margin-top:6px}
+.slots{display:grid;gap:4px}
+.slot{border-radius:6px;padding:4px;font-size:10px;line-height:1.25;min-height:58px;border:1px solid var(--line);background:#0d0b12}
+.slot b{font-size:14px;display:block}
+.slot.filled{border-color:rgba(6,214,160,.6);background:rgba(6,214,160,.08)}
+.slot.stale{border-color:rgba(255,182,39,.6);background:rgba(255,182,39,.08)}
+.slot.dup{border-color:rgba(255,77,77,.7);background:rgba(255,77,77,.1)}
+@media (max-width:600px){.wrap{padding:12px}}

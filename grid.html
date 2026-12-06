@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SyncParty Grid</title>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/show.css">
+<meta name="theme-color" content="#000">
+<style>
+body{background:#000;color:var(--text)}
+#stage{position:fixed;inset:0;width:100vw;height:100vh;display:block;background:#000}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#000;z-index:10;overflow:auto}
+.screen.show{display:flex}
+#num{position:fixed;inset:0;display:none;text-align:center;flex-direction:column;align-items:center;justify-content:center;z-index:5;pointer-events:none}
+#num.show{display:flex}
+#num .n{font-size:min(52vw,42vh);font-weight:900;line-height:1;color:var(--gold)}
+#num .rc{font-size:16px;letter-spacing:3px;color:var(--dim);text-transform:uppercase;margin-top:8px}
+#num .up{font-size:13px;letter-spacing:3px;color:var(--saffron);position:absolute;top:18px;left:0;right:0}
+.picker{display:grid;gap:6px;width:min(92vw,520px);margin-top:16px}
+.picker button{min-height:44px;font-size:16px;padding:4px}
+.picker button.taken{opacity:.25}
+.check{list-style:none;text-align:left;width:min(90vw,360px);margin:18px 0}
+.check li{padding:12px 0;border-bottom:1px solid var(--line);font-size:16px;display:flex;gap:12px;align-items:center}
+.check li span:first-child{font-size:22px;width:28px;text-align:center}
+.big{font-size:min(30vw,160px);font-weight:900;color:var(--gold);line-height:1}
+#status{position:fixed;bottom:4px;left:6px;font-size:9px;color:#333;z-index:6;font-family:ui-monospace,monospace;pointer-events:none}
+</style>
+</head>
+<body oncontextmenu="return false">
+<canvas id="stage"></canvas>
+<div id="num"><div class="up">▲ AUDIENCE ▲</div><div class="n" id="numN">–</div><div class="rc" id="numRC"></div></div>
+<div id="status"></div>
+
+<div class="screen show" id="sConnect"><div class="big" style="font-size:48px">🪔</div><p class="sub" id="connectMsg" style="margin-top:12px">Connecting…</p></div>
+
+<div class="screen" id="sPick">
+  <h1>Pick your <span class="acc">slot</span></h1>
+  <p class="sub">Use the number printed on the mat under this phone.</p>
+  <div class="picker" id="picker"></div>
+</div>
+
+<div class="screen" id="sCheck">
+  <div class="big" id="checkNum">–</div>
+  <p class="sub" id="checkRC"></p>
+  <ul class="check">
+    <li><span>☀️</span><span>Brightness all the way up</span></li>
+    <li><span>🌙</span><span>Do Not Disturb on</span></li>
+    <li><span>📱</span><span>Portrait, top edge toward the audience</span></li>
+    <li><span id="wakeIcon">⏳</span><span id="wakeText">Screen stays awake: tap Ready to check</span></li>
+  </ul>
+  <button class="primary" id="readyBtn" style="font-size:16px;padding:12px 28px">Ready — placed on the mat</button>
+  <p class="sub" style="margin-top:14px"><a href="#" id="changeSlot" style="color:var(--dim)">Change slot</a></p>
+</div>
+
+<script type="module">
+import { ShowLink, batteryLevel } from './js/show/link.js';
+import { ClockSync } from './js/show/clock.js';
+import { WakeLock } from './js/show/wakelock.js';
+import { compile } from './js/show/timeline.js';
+import { normGrid, slotRect } from './js/show/layout.js';
+import { renderFrame } from './js/show/render.js';
+import { frameInputs, frameKey } from './js/show/player.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const roomCode = (params.get('room') || '').toUpperCase();
+const sim = params.get('sim') === '1';
+const skew = parseFloat(params.get('skew') || '0');
+const relay = params.get('relay') === '1'; // simulator: parent page relays realtime state
+const slotKey = 'sp_slot_' + roomCode;
+
+const link = new ShowLink(sim ? { deviceId: 'sim' + (params.get('slot') || '0') + Math.random().toString(36).slice(2, 6) } : {});
+const clock = new ClockSync(link.sb, { skewMs: skew });
+const wake = new WakeLock(updateWake);
+let compiled = null, slot = parseInt(params.get('slot')) || (sim ? 0 : parseInt(localStorage.getItem(slotKey)) || 0);
+let running = false;
+let emptyC = null;
+const canvas = $('stage'), ctx = canvas.getContext('2d', { alpha: false });
+
+function show(id) { document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('show', s.id === id)); }
+
+function rc(g, n) { const r = slotRect(g, n); return `row ${r.r + 1} · col ${r.c + 1}`; }
+
+function updateWake(s) {
+  const map = {
+    on: ['✅', 'Screen stays awake (wake lock on)'],
+    off: ['⏳', 'Screen stays awake: re-acquiring…'],
+    denied: ['⚠️', 'Wake lock refused: set Auto-Lock to Never'],
+    unsupported: ['⚠️', "This browser can't keep the screen awake: set Auto-Lock / Screen timeout to Never"],
+  };
+  const [i, t] = map[s] || map.off;
+  $('wakeIcon').textContent = i; $('wakeText').textContent = t;
+}
+
+async function loadTimeline() {
+  const tl = await link.fetchTimeline();
+  compiled = tl ? compile(tl) : null;
+}
+
+async function boot() {
+  if (!roomCode) { $('connectMsg').textContent = 'No room code in the link.'; return; }
+  try {
+    await link.openRoom(roomCode);
+  } catch (e) {
+    $('connectMsg').textContent = 'Room ' + roomCode + ' not found.';
+    return;
+  }
+  clock.start();
+  link.onTimeline = () => loadTimeline().catch(console.error);
+  await loadTimeline();
+  if (!relay) link.subscribe();
+  link.startPolling(sim ? 20000 : 8000); // the simulator shares one browser connection pool
+  if (slot) await claim(slot);
+  else pickSlot();
+}
+
+async function pickSlot() {
+  const g = normGrid(link.state.grid);
+  const taken = new Set(await link.takenSlots());
+  const p = $('picker');
+  p.style.gridTemplateColumns = `repeat(${g.cols},1fr)`;
+  p.innerHTML = '';
+  for (let n = 1; n <= g.rows * g.cols; n++) {
+    const b = document.createElement('button');
+    b.textContent = n;
+    if (taken.has(n)) b.className = 'taken';
+    b.onclick = () => { if (!taken.has(n) || confirm('Slot ' + n + ' looks taken. Take it over?')) claim(n); };
+    p.appendChild(b);
+  }
+  show('sPick');
+}
+
+async function claim(n) {
+  slot = n;
+  if (!sim) localStorage.setItem(slotKey, String(n));
+  await link.join('grid', n);
+  const g = normGrid(link.state.grid);
+  $('checkNum').textContent = n; $('checkRC').textContent = rc(g, n);
+  $('numN').textContent = n; $('numRC').textContent = rc(g, n);
+  if (sim) return start();
+  show('sCheck');
+}
+
+$('readyBtn').onclick = async () => {
+  try { await document.documentElement.requestFullscreen?.(); } catch (e) {}
+  await wake.acquire();
+  start();
+};
+$('changeSlot').onclick = (e) => { e.preventDefault(); pickSlot(); };
+
+function start() {
+  show(null);
+  if (running) return;
+  running = true;
+  resize();
+  requestAnimationFrame(frame);
+  setInterval(report, sim ? 15000 : 5000);
+  report();
+}
+
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+}
+addEventListener('resize', resize);
+
+async function report() {
+  const s = clock.stats();
+  link.reportHealth({ offset: s.offset, rtt: s.rtt, battery: await batteryLevel(), wake: sim ? 'sim' : wake.status }).catch(() => {});
+}
+
+// Exposed for the simulator: it samples every phone in the same tick.
+const cuts = [];
+let lastKey = null;
+window.__sp = {
+  sample: () => ({ slot, shared: clock.now(), real: performance.timeOrigin + performance.now(), ...clock.stats() }),
+  debug: () => ({ target: clock.target, applied: clock.applied, samples: clock.samples.map((s) => ({ rtt: Math.round(s.rtt), off: Math.round(s.offset), at: Math.round(s.at) })) }),
+  applyState: (s) => link._apply(s),
+  cuts,
+};
+
+function frame() {
+  requestAnimationFrame(frame);
+  const st = link.state;
+  const g = normGrid(compiled?.grid || st.grid);
+  const now = clock.now();
+  const inp = frameInputs(st, now);
+  // never draw show content from an unsynced clock: stay black until the first sync burst lands
+  const synced = clock.target != null;
+  if (!synced) { inp.t = -Infinity; inp.finale = null; if (inp.test?.kind === 'sync') inp.test = null; }
+  // slot number shows until the show starts (and on "identify")
+  const preShow = !inp.test && !inp.finale && !(inp.t >= -1000);
+  $('num').classList.toggle('show', st.identify || preShow);
+  const key = frameKey(compiled, inp);
+  if (key !== lastKey) {
+    cuts.push({ key, real: performance.timeOrigin + performance.now(), t: inp.t });
+    if (cuts.length > 200) cuts.shift();
+    lastKey = key;
+  }
+  renderFrame(ctx, {
+    c: compiled || (emptyC && emptyC.grid.rows === g.rows && emptyC.grid.cols === g.cols ? emptyC : (emptyC = compile({ grid: g, segments: [] }))),
+    t: inp.t, finale: inp.finale, test: inp.test, opts: inp.opts,
+    view: { rect: slotRect(g, slot || 1), pxW: canvas.width, pxH: canvas.height, flipV: st.flipV, mirrorH: st.mirrorH },
+  });
+  if (sim) return;
+  const s = clock.stats();
+  $('status').textContent = `#${slot} off ${s.offset ?? '–'} rtt ${s.rtt ?? '–'}`;
+}
+
+boot();
+</script>
+</body>
+</html>
