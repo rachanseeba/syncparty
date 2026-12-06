@@ -44,14 +44,38 @@ const missing = new Set((p.get('missing') || '').split(',').filter(Boolean).map(
 const skewMode = p.get('skew') || 'random';
 let cellW = parseInt(p.get('w') || '60');
 
+// Slider first, so it works even while the room is still loading.
+let g = null, lo = 1, hi = 0;
+const mat = $('mat');
+function sizeAll() {
+  $('sizeV').textContent = cellW + 'px';
+  if (!g) return;
+  const n = Math.min(g.cols, hi - lo + 1);
+  mat.style.gridTemplateColumns = `repeat(${n}, ${cellW}px)`;
+  for (const el of mat.children) { el.style.width = cellW + 'px'; el.style.height = Math.round(cellW * g.aspect) + 'px'; if (el.tagName === 'IFRAME') { el.width = cellW; el.height = Math.round(cellW * g.aspect); } }
+}
+$('sizeR').value = cellW;
+$('sizeR').addEventListener('input', (e) => { cellW = parseInt(e.target.value); sizeAll(); });
+$('sizeR').addEventListener('change', (e) => { cellW = parseInt(e.target.value); sizeAll(); });
+sizeAll();
+
 const link = new ShowLink();
-await link.openRoom(room);
-const g = normGrid({ rows: p.get('rows') || link.state.grid.rows, cols: p.get('cols') || link.state.grid.cols, aspect: link.state.grid.aspect });
+try {
+  if (!room) throw new Error('Add ?room=CODE to the address (the code from the host page).');
+  await link.openRoom(room);
+} catch (e) {
+  $('info').innerHTML = '';
+  const m = document.createElement('div');
+  m.style.cssText = 'color:#ff6b6b;font-weight:600;font-size:16px;margin-top:6px';
+  m.textContent = `Can't open room "${room}": ${e.message || e}`;
+  $('info').appendChild(m);
+  throw e;
+}
+g = normGrid({ rows: p.get('rows') || link.state.grid.rows, cols: p.get('cols') || link.state.grid.cols, aspect: link.state.grid.aspect });
 // slots=a-b shows a subset, so a test can spread phones over several browser
 // contexts (each with its own connection pool, like separate real phones)
-const [lo, hi] = (p.get('slots') || `1-${g.rows * g.cols}`).split('-').map(Number);
+[lo, hi] = (p.get('slots') || `1-${g.rows * g.cols}`).split('-').map(Number);
 const frames = [];
-const mat = $('mat');
 mat.style.gridTemplateColumns = `repeat(${Math.min(g.cols, hi - lo + 1)}, ${cellW}px)`;
 for (let s = lo; s <= hi; s++) {
   if (missing.has(s)) {
@@ -68,16 +92,8 @@ for (let s = lo; s <= hi; s++) {
   mat.appendChild(f);
   frames.push(f);
 }
-// Drag until a simulated phone is as wide as a real one on this monitor; real
-// phones can then be held in the gaps left by ?missing=.
-function sizeAll() {
-  const n = Math.min(g.cols, hi - lo + 1);
-  mat.style.gridTemplateColumns = `repeat(${n}, ${cellW}px)`;
-  for (const el of mat.children) { el.style.width = cellW + 'px'; el.style.height = Math.round(cellW * g.aspect) + 'px'; if (el.tagName === 'IFRAME') { el.width = cellW; el.height = Math.round(cellW * g.aspect); } }
-  $('sizeV').textContent = cellW + 'px';
-}
-$('sizeR').value = cellW;
-$('sizeR').oninput = (e) => { cellW = parseInt(e.target.value); sizeAll(); };
+// Drag the slider until a simulated phone is as wide as a real one on this
+// monitor; real phones can then be held in the gaps left by ?missing=.
 sizeAll();
 
 // One realtime subscription for the whole simulated grid, relayed into each
